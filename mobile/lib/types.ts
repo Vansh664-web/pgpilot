@@ -1,0 +1,12 @@
+export type Role = 'owner' | 'warden' | 'tenant';
+export type Property = { id: string; name: string; city: string; address: string | null; owner_upi_id?: string | null; owner_name?: string | null };
+export type Bed = { id: string; property_id: string; room_id: string; label: string; status: 'vacant'|'occupied'|'reserved' };
+export type Room = { id: string; property_id: string; floor_id: string; name: string; sharing_type: string; monthly_rent: number };
+export type Floor = { id: string; property_id: string; name: string; sort_order: number };
+export type Tenant = { id: string; property_id: string; bed_id: string | null; full_name: string; phone: string | null; monthly_rent: number; security_deposit: number; status: 'active'|'on_notice'|'past'; kyc_status: 'pending'|'verified'|'rejected'; father_name?: string | null; aadhaar_number?: string | null; permanent_address?: string | null; agreement_url?: string | null };
+export type Payment = { id: string; tenant_id: string; property_id: string; month: string; amount_due: number; amount_paid: number; status: 'pending'|'partial'|'paid'|'overdue'; mode: string | null; electricity_amount?: number | null; receipt_number?: string | null };
+export type PaymentProof = { id: string; property_id: string; tenant_id: string; month: string; amount: number; utr: string | null; screenshot_url: string | null; status: 'pending'|'approved'|'rejected'; created_at: string };
+export type Ticket = { id: string; property_id: string; tenant_id: string | null; title: string; status: 'open'|'in_progress'|'resolved'; priority: 'low'|'medium'|'high'; category?: string | null; created_at: string };
+export type Enquiry = { id: string; property_id: string; name: string; phone: string; message: string | null; status: 'new'|'contacted'|'converted'|'closed'; created_at: string };
+export type MealPreference = { id: string; property_id: string; tenant_id: string; date: string; breakfast: boolean; lunch: boolean; dinner: boolean };
+export type Expense = { id: string; property_id: string; category: string; amount: number; note: string | null; incurred_on: string };
