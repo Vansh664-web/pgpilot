@@ -1,9 +1,32 @@
+# dependencies
 node_modules/
+.pnpm-store/
+
+# build output
 .next/
+out/
+dist/
+build/
+.turbo/
+*.tsbuildinfo
+
+# env
 .env
 .env.*
 !.env.example
-dist/
-.turbo/
+.env*.local
+
+# editor / tooling
 .DS_Store
+.claude/
+.idea/
+.vscode/
+*.swp
+
+# logs / temp
 *.log
+npm-debug.log*
+coverage/
+
+# local verification screenshots
+/*.png
