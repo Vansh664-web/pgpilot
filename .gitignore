@@ -30,3 +30,6 @@ coverage/
 
 # local verification screenshots
 /*.png
+test-results/
+playwright-report/
+coverage/

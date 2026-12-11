@@ -9,10 +9,17 @@
     "build": "turbo build",
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
-    "test": "turbo test"
+    "test": "npm run test:unit && npm run test:api",
+    "test:unit": "vitest run",
+    "test:api": "cd apps/api && npm test",
+    "test:e2e": "playwright test",
+    "test:security": "node tests/security/http-security.mjs",
+    "test:perf": "node tests/perf/measure.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "turbo": "^2.5.0",
-    "typescript": "^5.8.2"
+    "typescript": "^5.8.2",
+    "vitest": "^5.1.2"
   }
 }
