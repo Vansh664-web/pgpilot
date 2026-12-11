@@ -11,17 +11,17 @@ India-first PG management SaaS + accommodation marketplace.
 - `supabase/` — SQL migrations/schema
 - `docs/` — project docs/status
 
-## Current local dev (web)
+## Local dev
+Dependencies are locked by `pnpm-lock.yaml` — install from the repo root:
 ```bash
-cd apps/web
-npm install
-npm run dev -- -p 3210
+pnpm install --frozen-lockfile
+pnpm dev:web          # web on http://localhost:3000
+pnpm dev              # web + api via turbo
 ```
 
-## Planned workspace dev
+Run the web app on port 3210 (the port used by the docs and env examples):
 ```bash
-pnpm install
-pnpm dev
+pnpm --filter @pgpilot/web dev -- -p 3210
 ```
 
 ## Important
