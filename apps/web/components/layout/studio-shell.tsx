@@ -196,7 +196,7 @@ export function StudioShell({
         </div>
       )}
 
-      <div className="flex-1 min-w-0">
+      <div className="flex-1 min-w-0" data-desktop-mode={desktopMode ? "true" : "false"}>
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/90 px-4 backdrop-blur sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
@@ -239,7 +239,7 @@ export function StudioShell({
             </Link>
             <div className="h-9 w-9 rounded-full bg-primary/10 text-primary grid place-items-center text-xs font-semibold">{role === "owner" ? "VA" : "RK"}</div>
           </div>
-          <button type="button" onClick={toggleDesktop} className="hidden md:inline-flex h-9 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-muted-foreground hover:text-foreground">
+          <button type="button" onClick={toggleDesktop} className="inline-flex h-9 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-muted-foreground hover:text-foreground">
             {desktopMode ? "Comfort mode" : "Desktop mode"}
           </button>
         </header>

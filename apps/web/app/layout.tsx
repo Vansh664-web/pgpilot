@@ -7,6 +7,8 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 export const metadata: Metadata = {
   title: "PGPilot — Owner Studio",
   description: "Manage your PG properties, tenants, rent and operations.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "PGPilot", statusBarStyle: "default" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

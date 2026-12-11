@@ -64,7 +64,7 @@ export function Landing() {
                   See live demo <ChevronRight className="h-4 w-4" />
                 </Link>
               </motion.div>
-              <motion.p variants={fadeUp} className="mt-5 text-sm text-slate-500">Free up to 15 beds · No credit card · Setup in 5 minutes</motion.p>
+              <motion.p variants={fadeUp} className="mt-5 text-sm text-slate-500">Free up to 15 beds · No credit card · Setup in 5 minutes · Works on desktop & mobile</motion.p>
             </motion.div>
 
             <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0, transition: { duration: 0.6, delay: 0.15 } }} className="relative">
