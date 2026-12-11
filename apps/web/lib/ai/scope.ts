@@ -68,12 +68,26 @@ export async function resolveScope(
       .select("organization_id, role")
       .eq("user_id", user.id);
 
-    const organizationIds = (members || []).map((m: { organization_id: string }) => m.organization_id).filter(Boolean);
+    const { data: ownedOrgs } = await db
+      .from("organizations")
+      .select("id")
+      .eq("owner_user_id", user.id);
 
-    const { data: owned } = await db
-      .from("properties")
-      .select("id, organization_id, owner_id")
-      .or(`owner_id.eq.${user.id}${organizationIds.length ? `,organization_id.in.(${organizationIds.join(",")})` : ""}`);
+    const organizationIds = [
+      ...new Set([
+        ...(members || []).map((m: { organization_id: string }) => m.organization_id),
+        ...(ownedOrgs || []).map((o: { id: string }) => o.id),
+      ]),
+    ].filter(Boolean);
+
+    let owned: { id: string; organization_id: string | null }[] = [];
+    if (organizationIds.length) {
+      const { data } = await db
+        .from("properties")
+        .select("id, organization_id")
+        .in("organization_id", organizationIds);
+      owned = (data || []) as { id: string; organization_id: string | null }[];
+    }
 
     const propertyIds = (owned || []).map((p: { id: string }) => p.id).filter(Boolean);
     const orgSet = new Set<string>(organizationIds);

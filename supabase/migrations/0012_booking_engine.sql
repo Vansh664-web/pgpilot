@@ -115,11 +115,18 @@ begin
 
   insert into public.bookings (
     organization_id, property_id, bed_id, full_name, phone, status,
-    move_in_date, monthly_rent, deposit, idempotency_key, reservation_expires_at
+    move_in_date, monthly_rent, deposit, idempotency_key, reservation_expires_at,
+    booking_range
   ) values (
     v_org, p_property_id, p_bed_id, trim(p_full_name), nullif(trim(p_phone), ''), 'pending',
     coalesce(p_move_in, current_date), v_rent, v_deposit, p_idempotency_key,
-    now() + make_interval(mins => greatest(5, coalesce(p_hold_minutes, 30)))
+    now() + make_interval(mins => greatest(5, coalesce(p_hold_minutes, 30))),
+    daterange(
+      coalesce(p_move_in, current_date),
+      (coalesce(p_move_in, current_date)
+        + make_interval(months => greatest(1, coalesce(p_months, 6))))::date,
+      '[)'
+    )
   ) returning * into v_booking;
 
   insert into public.booking_reservations (booking_id, bed_id, status, expires_at)
@@ -152,11 +159,11 @@ begin
     from public.bookings b
     left join public.organization_members m
       on m.organization_id = b.organization_id and m.user_id = p_actor_id
-    left join public.properties p on p.id = b.property_id
+    left join public.organizations o on o.id = b.organization_id
     where b.id = p_booking_id
       and (
         m.role::text in ('owner','property_manager','super_admin')
-        or p.owner_id = p_actor_id
+        or o.owner_user_id = p_actor_id
       )
   ) into v_allowed;
   if not v_allowed then raise exception 'NOT_ALLOWED'; end if;
@@ -282,9 +289,10 @@ begin
       where id = v_tenant_id;
   end if;
 
-  insert into public.stays (booking_id, property_id, bed_id, tenant_id, start_date, status)
+  insert into public.stays (booking_id, property_id, bed_id, tenant_id, start_date, status, stay_range)
   values (p_booking_id, v_booking.property_id, v_booking.bed_id, v_tenant_id,
-          coalesce(v_booking.move_in_date, current_date), 'active')
+          coalesce(v_booking.move_in_date, current_date), 'active',
+          daterange(coalesce(v_booking.move_in_date, current_date), null, '[)'))
   returning * into v_stay;
 
   update public.beds set status = 'occupied' where id = v_booking.bed_id;
@@ -337,7 +345,10 @@ begin
 
   v_refund := greatest(coalesce(v_tenant.security_deposit, 0) - v_unpaid - coalesce(p_damage_deduction, 0), 0);
 
-  update public.stays set end_date = current_date, status = 'completed' where id = v_stay.id;
+  update public.stays
+     set end_date = current_date, status = 'completed',
+         stay_range = daterange(start_date, current_date, '[)')
+   where id = v_stay.id;
   update public.beds set status = 'vacant' where id = v_stay.bed_id;
   update public.booking_reservations set status = 'released', updated_at = now() where booking_id = p_booking_id;
   update public.bookings set status = 'completed', checked_out_at = now(), updated_at = now() where id = p_booking_id;
@@ -449,21 +460,21 @@ drop policy if exists booking_reservations_read on public.booking_reservations;
 create policy booking_reservations_read on public.booking_reservations for select to authenticated
 using (exists (
   select 1 from public.bookings b where b.id = booking_reservations.booking_id
-  and (public.is_org_member(b.organization_id) or exists (select 1 from public.properties p where p.id = b.property_id and p.owner_id = auth.uid()))
+  and (public.is_org_member(b.organization_id) or exists (select 1 from public.organizations o where o.id = b.organization_id and o.owner_user_id = auth.uid()))
 ));
 
 drop policy if exists booking_events_read on public.booking_events;
 create policy booking_events_read on public.booking_events for select to authenticated
 using (exists (
   select 1 from public.bookings b where b.id = booking_events.booking_id
-  and (public.is_org_member(b.organization_id) or exists (select 1 from public.properties p where p.id = b.property_id and p.owner_id = auth.uid()))
+  and (public.is_org_member(b.organization_id) or exists (select 1 from public.organizations o where o.id = b.organization_id and o.owner_user_id = auth.uid()))
 ));
 
 drop policy if exists booking_payments_read on public.booking_payments;
 create policy booking_payments_read on public.booking_payments for select to authenticated
 using (exists (
   select 1 from public.bookings b where b.id = booking_payments.booking_id
-  and (public.is_org_member(b.organization_id) or exists (select 1 from public.properties p where p.id = b.property_id and p.owner_id = auth.uid()))
+  and (public.is_org_member(b.organization_id) or exists (select 1 from public.organizations o where o.id = b.organization_id and o.owner_user_id = auth.uid()))
 ));
 
 -- Index for the expiry cron.

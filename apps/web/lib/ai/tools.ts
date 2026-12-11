@@ -382,7 +382,7 @@ async function execute(name: string, args: Record<string, unknown>, ctx: ToolCon
     for (const p of properties || []) {
       const { data: pays } = await db.from("payments").select("amount_paid").eq("property_id", p.id).eq("month", monthStart());
       const { data: beds } = await db.from("beds").select("status").eq("property_id", p.id);
-      const { data: tickets } = await db.from("tickets").select("id").eq("property_id", p.id).eq("status", "open");
+      const { data: tickets } = await db.from("maintenance_tickets").select("id").eq("property_id", p.id).eq("status", "open");
       const revenue = (pays || []).reduce((s: number, x: { amount_paid: number }) => s + num(x.amount_paid), 0);
       const occupied = (beds || []).filter((b: { status: string }) => b.status === "occupied").length;
       rows.push({
