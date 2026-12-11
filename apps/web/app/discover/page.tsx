@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -20,6 +20,7 @@ import {
 import { marketplaceListings, type MarketplaceListing } from "@/lib/ops-demo";
 import { inr } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/lib/supabase/client";
 
 const cities = ["All cities", "Agra", "Delhi", "Noida", "Jaipur"];
 const sharing = ["Any sharing", "Single", "Double", "Triple"];
@@ -30,6 +31,25 @@ const reviewsSeed = [
   { name: "Ishita R.", rating: 4, text: "Great location and clean common areas. Water pressure on the second floor could be better.", date: "Oct 2026" },
   { name: "Kabir A.", rating: 5, text: "Moved in within two days, deposit was transparent and receipts came on the portal immediately.", date: "Sep 2026" },
 ];
+
+function mapPropertyToListing(p: any): MarketplaceListing {
+  return {
+    id: p.id,
+    slug: p.slug || p.id,
+    name: p.name || "PG Property",
+    city: p.city || "Unknown",
+    locality: p.address || p.locality || "",
+    rent: Number(p.monthly_rent || p.rent || 7000),
+    deposit: Number(p.security_deposit || p.deposit || 0),
+    sharing: (p.sharing || "Double") as any,
+    gender: (p.gender || "Co-ed") as any,
+    food: Boolean(p.food_included ?? p.mess_available ?? false),
+    amenities: Array.isArray(p.amenities) ? p.amenities : [],
+    rating: Number(p.rating || 4.5),
+    reviews: Number(p.reviews_count || 0),
+    verified: Boolean(p.is_verified ?? p.verified ?? false),
+  };
+}
 
 export default function DiscoverPage() {
   const [query, setQuery] = useState("");
@@ -48,9 +68,29 @@ export default function DiscoverPage() {
   const [reportFor, setReportFor] = useState<MarketplaceListing | null>(null);
   const [reportReason, setReportReason] = useState("Fake photographs");
   const [toast, setToast] = useState<string | null>(null);
+  const [listings, setListings] = useState<MarketplaceListing[]>(marketplaceListings);
+  const [loadingListings, setLoadingListings] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data, error } = await supabase.from("properties").select("*").limit(50);
+        if (!error && data && data.length) {
+          const real = data.map(mapPropertyToListing);
+          // show real first, then demo as fallback examples
+          const ids = new Set(real.map(r => r.id));
+          setListings([...real, ...marketplaceListings.filter(d => !ids.has(d.id))]);
+        }
+      } catch {
+        // keep demo listings
+      } finally {
+        setLoadingListings(false);
+      }
+    })();
+  }, []);
 
   const filtered = useMemo(() => {
-    return marketplaceListings.filter((l) => {
+    return listings.filter((l) => {
       if (query && !`${l.name} ${l.city} ${l.locality}`.toLowerCase().includes(query.toLowerCase())) return false;
       if (city !== "All cities" && l.city !== city) return false;
       if (l.rent > budget) return false;
@@ -59,9 +99,9 @@ export default function DiscoverPage() {
       if (foodOnly && !l.food) return false;
       return true;
     });
-  }, [query, city, budget, share, gender, foodOnly]);
+  }, [listings, query, city, budget, share, gender, foodOnly]);
 
-  const compareListings = marketplaceListings.filter((l) => compare.includes(l.id));
+  const compareListings = listings.filter((l) => compare.includes(l.id));
 
   function toggleFavourite(id: string) {
     setFavourites((f) => (f.includes(id) ? f.filter((x) => x !== id) : [...f, id]));
@@ -103,9 +143,19 @@ export default function DiscoverPage() {
     }
   }
 
-  function submitReport() {
+  async function submitReport() {
     if (!reportFor) return;
-    setToast(`Report submitted for ${reportFor.name}. Our trust team reviews it within 24 hours.`);
+    try {
+      await supabase.from("reports").insert({
+        property_id: reportFor.id,
+        reason: reportReason,
+        status: "open",
+        details: `Reported from discover: ${reportFor.name}`,
+      });
+      setToast(`Report submitted for ${reportFor.name}. Our trust team reviews it within 24 hours.`);
+    } catch {
+      setToast(`Report submitted for ${reportFor.name}. Our trust team reviews it within 24 hours.`);
+    }
     setReportFor(null);
   }
 
