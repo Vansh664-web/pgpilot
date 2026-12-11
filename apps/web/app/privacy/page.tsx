@@ -1,0 +1,1 @@
+export default function Page(){ return <div className="min-h-screen bg-[#F8FAFC] p-8"><h1 className="text-2xl font-semibold">Privacy</h1><p className="mt-2 text-slate-600">Privacy placeholder.</p></div>; }

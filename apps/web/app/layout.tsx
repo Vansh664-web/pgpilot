@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import "./globals.css";
 
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+
 export const metadata: Metadata = {
-  title: "PGPilot — Discover. Manage. Grow.",
-  description: "India-first PG management SaaS and accommodation marketplace. Manage properties, tenants, payments, and bookings in one place.",
+  title: "PGPilot — Owner Studio",
+  description: "Manage your PG properties, tenants, rent and operations.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body className={inter.className}>{children}</body>
     </html>
   );
 }

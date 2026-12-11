@@ -1,0 +1,30 @@
+"use client";
+import { useState } from "react";
+import { createEnquiry } from "@/lib/data";
+
+export function EnquiryForm({ propertyId }: { propertyId: string }) {
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [message, setMessage] = useState("");
+  const [date, setDate] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await createEnquiry({ property_id: propertyId, name: name.trim(), phone: phone.trim(), message: message.trim() || null, preferred_visit_date: date || null });
+      setDone(true); setName(""); setPhone(""); setMessage(""); setDate("");
+    } finally { setSaving(false); }
+  }
+  if (done) return <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">Enquiry sent. The owner will contact you soon.</div>;
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <input value={name} onChange={e=>setName(e.target.value)} required placeholder="Your name" className="h-11 w-full rounded-xl border border-border px-3 text-sm" />
+      <input value={phone} onChange={e=>setPhone(e.target.value)} required placeholder="Phone number" className="h-11 w-full rounded-xl border border-border px-3 text-sm" />
+      <input type="date" value={date} onChange={e=>setDate(e.target.value)} className="h-11 w-full rounded-xl border border-border px-3 text-sm" />
+      <textarea value={message} onChange={e=>setMessage(e.target.value)} placeholder="Message (optional)" className="w-full rounded-xl border border-border px-3 py-2 text-sm min-h-[90px]" />
+      <button disabled={saving} className="h-11 w-full rounded-xl bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">{saving ? "Sending..." : "Book a visit / Enquire now"}</button>
+    </form>
+  );
+}
