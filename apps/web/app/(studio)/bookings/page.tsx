@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/lib/supabase/client";
 import { CalendarCheck, CalendarClock, Check, DoorOpen, Plus, UserRoundCheck, X, ArrowRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +26,26 @@ export default function BookingsPage() {
   const [tab, setTab] = useState<Tab>("requests");
   const [requests, setRequests] = useState<BookingRequest[]>(bookingRequests);
   const [visitsList, setVisitsList] = useState<Visit[]>(visits);
+
+  useEffect(() => {
+    (async () => {
+      if (!propertyId) return;
+      try {
+        const { data } = await supabase.from("property_visits").select("*").eq("property_id", propertyId).order("created_at", { ascending: false }).limit(20);
+        if (data && data.length) {
+          setVisitsList(data.map((v: any) => ({
+            id: v.id,
+            name: v.name || "Visitor",
+            phone: v.phone || "",
+            property: property?.name || "Property",
+            date: (v.visit_at || v.created_at || "").slice(0,10),
+            time: (v.visit_at || "").slice(11,16) || "—",
+            status: v.status === "completed" ? "completed" : v.status === "cancelled" ? "cancelled" : "scheduled",
+          })));
+        }
+      } catch {}
+    })();
+  }, [propertyId, property?.name]);
   const [flows, setFlows] = useState<Checkflow[]>(checkflows);
   const [message, setMessage] = useState<string | null>(null);
   const [visitForm, setVisitForm] = useState({ name: "", phone: "", slot: "2026-12-13T11:00" });

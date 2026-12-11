@@ -16,3 +16,12 @@ export type PaymentProof = { id: string; property_id: string; tenant_id: string;
 export type MealPreference = { id: string; property_id: string; tenant_id: string; date: string; breakfast: boolean; lunch: boolean; dinner: boolean; updated_at: string };
 export type Enquiry = { id: string; property_id: string; name: string; phone: string; message: string | null; preferred_visit_date: string | null; status: 'new'|'contacted'|'converted'|'closed'; created_at: string };
 export type TenantNotice = { id: string; property_id: string; tenant_id: string; preferred_move_out_date: string; message: string | null; status: 'pending'|'acknowledged'; created_at: string };
+
+export type Visitor = { id: string; property_id: string; name: string; phone: string | null; created_at: string };
+export type VisitorLog = { id: string; property_id: string; visitor_id: string; entered_at: string; exited_at: string | null; purpose: string | null };
+export type Task = { id: string; property_id: string | null; title: string; status: 'open'|'in_progress'|'done'|'cancelled'; assigned_to: string | null; due_at: string | null; created_at: string; category?: string | null; priority?: 'low'|'medium'|'high' };
+export type Attendance = { id: string; staff_id: string; day: string; status: 'present'|'absent'|'leave'; created_at: string };
+export type Announcement = { id: string; property_id: string | null; title: string; body: string; created_by: string | null; created_at: string };
+export type Salary = { id: string; staff_id: string | null; month: string; amount: number; status: 'paid'|'pending'; created_at: string };
+export type Vendor = { id: string; name: string; phone: string | null; monthly_spend: number; status: 'active'|'paused'; category: string };
+export type OrgMember = { id: string; name: string; email: string; role: 'Owner'|'Manager'|'Warden'|'Accountant'; last_active: string; status: 'active'|'invited' };

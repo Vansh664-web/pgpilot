@@ -16,18 +16,29 @@ export async function POST(req: Request) {
   let filters = marketplaceFilters(query);
   let mode: "gemini" | "rules" = "rules";
 
-  if (geminiConfigured()) {
+  // Rules already answer the common sentence ("double sharing in Agra under
+  // 7000"). Only an ambiguous sentence goes to Gemini, so a normal search
+  // never waits on a model at all.
+  const rulesUnderstood = [filters.city, filters.maxBudget, filters.sharing, filters.food].some((value) => value !== null && value !== undefined);
+
+  if (geminiConfigured() && !rulesUnderstood) {
     try {
-      const result = await generate({
-        system:
-          "Extract PG search filters from the visitor's sentence. Reply with JSON only, no markdown: " +
-          '{"city": string|null, "maxBudget": number|null, "sharing": "single"|"double"|"triple"|null, "food": boolean|null}. ' +
-          "Use Indian rupees for budget. Leave a field null when the sentence does not say it. Never invent a city.",
-        contents: [{ role: "user", parts: [{ text: query }] }],
-        temperature: 0,
-        maxTokens: 120,
-      });
-      if (result.text) {
+      // A search box cannot wait 5s for a model. Rules already parsed the
+      // sentence; Gemini only refines it, so it gets a 2.5s budget and the
+      // rules answer wins after that.
+      const result = await Promise.race([
+        generate({
+          system:
+            "Extract PG search filters from the visitor's sentence. Reply with JSON only, no markdown: " +
+            '{"city": string|null, "maxBudget": number|null, "sharing": "single"|"double"|"triple"|null, "food": boolean|null}. ' +
+            "Use Indian rupees for budget. Leave a field null when the sentence does not say it. Never invent a city.",
+          contents: [{ role: "user", parts: [{ text: query }] }],
+          temperature: 0,
+          maxTokens: 120,
+        }),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+      ]);
+      if (result?.text) {
         const parsed = JSON.parse(result.text.replace(/```json|```/g, "").trim()) as Filters;
         filters = {
           city: parsed.city || filters.city,

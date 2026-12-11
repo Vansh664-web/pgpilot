@@ -1,18 +1,18 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import crypto from 'crypto';
+import { randomUUID } from 'crypto';
+import { verifyRazorpaySignature } from '@/lib/payments/signature';
 
 export async function POST(req: Request) {
   const raw = await req.text();
   const signature = req.headers.get('x-razorpay-signature') || '';
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  if (!secret) return NextResponse.json({ error: 'Webhook secret not configured' }, { status: 500 });
+  if (!secret) return NextResponse.json({ error: 'Webhook secret not configured' }, { status: 503 });
 
-  const expected = crypto.createHmac('sha256', secret).update(raw).digest('hex');
-  if (expected !== signature) return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+  if (!verifyRazorpaySignature(raw, signature, secret)) return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
 
   const event = JSON.parse(raw);
-  const eventId = event?.payload?.payment?.entity?.id || event?.payload?.subscription?.entity?.id || event?.id || crypto.randomUUID();
+  const eventId = event?.payload?.payment?.entity?.id || event?.payload?.subscription?.entity?.id || event?.id || randomUUID();
   const eventType = event?.event || 'unknown';
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;

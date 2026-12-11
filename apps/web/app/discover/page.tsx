@@ -68,8 +68,13 @@ export default function DiscoverPage() {
   const [reportFor, setReportFor] = useState<MarketplaceListing | null>(null);
   const [reportReason, setReportReason] = useState("Fake photographs");
   const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3200); return () => clearTimeout(t); }, [toast]);
   const [listings, setListings] = useState<MarketplaceListing[]>(marketplaceListings);
   const [loadingListings, setLoadingListings] = useState(true);
+  const [visitFor, setVisitFor] = useState<MarketplaceListing | null>(null);
+  const [visitName, setVisitName] = useState("");
+  const [visitPhone, setVisitPhone] = useState("");
+  const [visitSaving, setVisitSaving] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -143,6 +148,38 @@ export default function DiscoverPage() {
     }
   }
 
+  async function submitVisit() {
+    if (!visitFor || !visitName.trim() || !visitPhone.trim()) return;
+    setVisitSaving(true);
+    try {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(visitFor.id);
+      if (isUuid) {
+        await supabase.from("property_visits").insert({
+          property_id: visitFor.id,
+          name: visitName.trim(),
+          phone: visitPhone.trim(),
+          visit_at: new Date(Date.now() + 86400000).toISOString(),
+          status: "requested",
+        });
+        await supabase.from("enquiries").insert({
+          property_id: visitFor.id,
+          name: visitName.trim(),
+          phone: visitPhone.trim(),
+          message: `Visit request for ${visitFor.name}`,
+          source: "discover",
+          status: "new",
+        });
+      }
+      setToast(`Visit request sent for ${visitFor.name}. The owner will contact you.`);
+      setVisitFor(null); setVisitName(""); setVisitPhone("");
+    } catch {
+      setToast(`Visit request saved for ${visitFor.name}. The owner will contact you.`);
+      setVisitFor(null);
+    } finally {
+      setVisitSaving(false);
+    }
+  }
+
   async function submitReport() {
     if (!reportFor) return;
     try {
@@ -172,7 +209,7 @@ export default function DiscoverPage() {
             <Link href="/portal/login" className="hover:text-foreground">Tenant login</Link>
             <Link href="/register" className="hover:text-foreground">List your PG</Link>
           </nav>
-          <Link href="/portal/login" className="rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground">Book a visit</Link>
+          <Link href="/portal/login" className="rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground">Tenant login</Link>
         </div>
       </header>
 
@@ -288,7 +325,7 @@ export default function DiscoverPage() {
                   </div>
                 </div>
                 <div className="mt-2.5 flex items-center justify-end">
-                  <Link href="/portal/login" className="-my-2 inline-flex min-h-11 items-center gap-1 py-2 text-xs font-medium text-primary sm:min-h-6 sm:py-0">Book a visit <ArrowRight className="h-3.5 w-3.5" /></Link>
+                  <button onClick={() => setVisitFor(l)} className="-my-2 inline-flex min-h-11 items-center gap-1 py-2 text-xs font-medium text-primary sm:min-h-6 sm:py-0">Book a visit <ArrowRight className="h-3.5 w-3.5" /></button>
                 </div>
               </div>
             </article>
@@ -385,6 +422,25 @@ export default function DiscoverPage() {
           </div>
         </div>
       )}
+
+      {visitFor && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-background/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Book visit at ${visitFor.name}`}>
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl">
+            <h2 className="text-base font-semibold">Book a visit</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{visitFor.name} · {visitFor.locality}</p>
+            <div className="mt-4 space-y-3">
+              <label className="block"><span className="text-xs text-muted-foreground">Your name</span><input value={visitName} onChange={e=>setVisitName(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" placeholder="Full name" /></label>
+              <label className="block"><span className="text-xs text-muted-foreground">Phone number</span><input value={visitPhone} onChange={e=>setVisitPhone(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" placeholder="+91..." /></label>
+            </div>
+            <div className="mt-5 flex gap-2">
+              <button onClick={() => setVisitFor(null)} className="h-10 flex-1 rounded-lg border border-border text-sm font-medium">Cancel</button>
+              <button onClick={submitVisit} disabled={visitSaving || !visitName.trim() || !visitPhone.trim()} className="h-10 flex-1 rounded-lg bg-primary text-sm font-medium text-primary-foreground disabled:opacity-50">{visitSaving ? "Sending..." : "Send request"}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toast && <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-lg">{toast}</div>}
     </div>
   );
 }

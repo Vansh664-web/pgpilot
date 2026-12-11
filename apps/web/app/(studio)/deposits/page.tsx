@@ -5,6 +5,7 @@ import { CheckCircle2, HandCoins, MinusCircle, ShieldCheck } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { deposits as seed, type DepositRow } from "@/lib/ops-demo";
+import { depositRefund } from "@/lib/billing";
 import { inr, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +17,8 @@ export default function DepositsPage() {
   const [message, setMessage] = useState<string | null>(null);
 
   const heldTotal = rows.filter((r) => r.status !== "settled").reduce((s, r) => s + r.deposit, 0);
-  const dueTotal = rows.filter((r) => r.status === "due").reduce((s, r) => s + Math.max(r.refund, 0), 0);
+  const refundOf = (r: DepositRow) => depositRefund({ deposit: r.deposit, unpaidRent: r.unpaidRent, unpaidElectricity: r.unpaidElectricity, damage: r.damage });
+  const dueTotal = rows.filter((r) => r.status === "due").reduce((s, r) => s + Math.max(refundOf(r), 0), 0);
   const settledTotal = rows.filter((r) => r.status === "settled").length;
   const visible = filter === "all" ? rows : rows.filter((r) => r.status === filter);
 
@@ -87,7 +89,7 @@ export default function DepositsPage() {
                     <td className={cn("py-3 pr-3", r.unpaidRent > 0 && "text-rose-600 font-medium")}>{r.unpaidRent > 0 ? `− ${inr(r.unpaidRent)}` : "—"}</td>
                     <td className={cn("py-3 pr-3", r.unpaidElectricity > 0 && "text-rose-600 font-medium")}>{r.unpaidElectricity > 0 ? `− ${inr(r.unpaidElectricity)}` : "—"}</td>
                     <td className={cn("py-3 pr-3", r.damage > 0 && "text-rose-600 font-medium")}>{r.damage > 0 ? `− ${inr(r.damage)}` : "—"}</td>
-                    <td className={cn("py-3 pr-3 font-semibold", r.refund < 0 ? "text-rose-600" : "text-emerald-700")}>{r.refund < 0 ? `− ${inr(Math.abs(r.refund))}` : inr(r.refund)}</td>
+                    <td className={cn("py-3 pr-3 font-semibold", refundOf(r) < 0 ? "text-rose-600" : "text-emerald-700")}>{refundOf(r) < 0 ? `− ${inr(Math.abs(refundOf(r)))}` : inr(refundOf(r))}</td>
                     <td className="py-3 pr-3">{r.status === "settled" ? <Badge variant="low" size="sm">Settled</Badge> : r.status === "due" ? <Badge variant="medium" size="sm">Due</Badge> : <Badge variant="secondary" size="sm">Held</Badge>}</td>
                     <td className="py-3">
                       {r.status !== "settled" ? (

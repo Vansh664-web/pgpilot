@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AiScope } from "./scope";
+import { collectionRate, occupancyFromBeds } from "../billing";
 
 export type ToolContext = {
   db: SupabaseClient | null;
@@ -319,7 +320,7 @@ async function execute(name: string, args: Record<string, unknown>, ctx: ToolCon
     const billed = (data || []).reduce((s: number, p: { amount_due: number }) => s + num(p.amount_due), 0);
     return {
       ok: true,
-      data: { collected, billed, collection_rate: billed ? Math.round((collected / billed) * 1000) / 10 : 0, invoices: data?.length || 0 },
+      data: { collected, billed, collection_rate: collectionRate(collected, billed), invoices: data?.length || 0 },
       summary: { collected, billed },
     };
   }
@@ -350,11 +351,8 @@ async function execute(name: string, args: Record<string, unknown>, ctx: ToolCon
     if (scope.propertyId) bq = bq.eq("property_id", scope.propertyId);
     const { data: beds, error } = await bq;
     if (error) throw new Error(error.message);
-    const total = beds?.length || 0;
-    const occupied = (beds || []).filter((b: { status: string }) => b.status === "occupied").length;
-    const reserved = (beds || []).filter((b: { status: string }) => b.status === "reserved").length;
-    const rate = total ? Math.round((occupied / total) * 1000) / 10 : 0;
-    return { ok: true, data: { total_beds: total, occupied, vacant: total - occupied - reserved, reserved, rate }, summary: { rate, total } };
+    const occupancy = occupancyFromBeds(beds || []);
+    return { ok: true, data: occupancy, summary: { rate: occupancy.rate, total: occupancy.total_beds } };
   }
 
   if (name === "get_expenses") {
@@ -384,11 +382,10 @@ async function execute(name: string, args: Record<string, unknown>, ctx: ToolCon
       const { data: beds } = await db.from("beds").select("status").eq("property_id", p.id);
       const { data: tickets } = await db.from("maintenance_tickets").select("id").eq("property_id", p.id).eq("status", "open");
       const revenue = (pays || []).reduce((s: number, x: { amount_paid: number }) => s + num(x.amount_paid), 0);
-      const occupied = (beds || []).filter((b: { status: string }) => b.status === "occupied").length;
       rows.push({
         property: p.name,
         revenue,
-        occupancy: beds?.length ? Math.round((occupied / beds.length) * 1000) / 10 : 0,
+        occupancy: occupancyFromBeds(beds || []).rate,
         complaints: tickets?.length || 0,
       });
     }

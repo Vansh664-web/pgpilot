@@ -278,3 +278,141 @@ export async function getPublicPropertyData(propertyId: string) {
   if (bedsR.error) throw bedsR.error;
   return { rooms: roomsR.data as Room[], beds: bedsR.data as Bed[] };
 }
+
+import type { Visitor, VisitorLog, Task, Attendance, Announcement, Salary, Vendor, OrgMember } from './types';
+
+// Visitors
+export async function listVisitors(propertyId: string): Promise<Visitor[]> {
+  const { data, error } = await supabase.from('visitors').select('*').eq('property_id', propertyId).order('created_at', { ascending: false });
+  if (error) throw error;
+  return data as Visitor[];
+}
+export async function createVisitor(payload: Omit<Visitor, 'id' | 'created_at'>) {
+  const { data, error } = await supabase.from('visitors').insert(payload).select().single();
+  if (error) throw error;
+  return data as Visitor;
+}
+export async function listVisitorLogs(propertyId: string): Promise<VisitorLog[]> {
+  const { data, error } = await supabase.from('visitor_logs').select('*').eq('property_id', propertyId).order('entered_at', { ascending: false });
+  if (error) throw error;
+  return data as VisitorLog[];
+}
+export async function createVisitorLog(payload: Omit<VisitorLog, 'id'>) {
+  const { data, error } = await supabase.from('visitor_logs').insert(payload).select().single();
+  if (error) throw error;
+  return data as VisitorLog;
+}
+export async function updateVisitorLog(id: string, patch: Partial<VisitorLog>) {
+  const { data, error } = await supabase.from('visitor_logs').update(patch).eq('id', id).select().single();
+  if (error) throw error;
+  return data as VisitorLog;
+}
+
+// Tasks
+export async function listTasks(propertyId: string): Promise<Task[]> {
+  const { data, error } = await supabase.from('tasks').select('*').eq('property_id', propertyId).order('created_at', { ascending: false });
+  if (error) throw error;
+  return data as Task[];
+}
+export async function createTask(payload: Omit<Task, 'id' | 'created_at'>) {
+  const { data, error } = await supabase.from('tasks').insert(payload).select().single();
+  if (error) throw error;
+  return data as Task;
+}
+export async function updateTask(id: string, patch: Partial<Task>) {
+  const { data, error } = await supabase.from('tasks').update(patch).eq('id', id).select().single();
+  if (error) throw error;
+  return data as Task;
+}
+
+// Attendance
+export async function listAttendance(staffId: string, month?: string): Promise<Attendance[]> {
+  let q = supabase.from('attendance').select('*').eq('staff_id', staffId).order('day', { ascending: false });
+  if (month) {
+    const start = month + '-01';
+    const end = new Date(month + '-01');
+    end.setMonth(end.getMonth() + 1);
+    q = q.gte('day', start).lt('day', end.toISOString().slice(0,10));
+  }
+  const { data, error } = await q;
+  if (error) throw error;
+  return data as Attendance[];
+}
+export async function upsertAttendance(payload: Omit<Attendance, 'id' | 'created_at'>) {
+  const { data, error } = await supabase.from('attendance').upsert(payload, { onConflict: 'staff_id,day' }).select().single();
+  if (error) throw error;
+  return data as Attendance;
+}
+
+// Announcements
+export async function listAnnouncements(propertyId: string): Promise<Announcement[]> {
+  const { data, error } = await supabase.from('announcements').select('*').eq('property_id', propertyId).order('created_at', { ascending: false });
+  if (error) throw error;
+  return data as Announcement[];
+}
+export async function createAnnouncement(payload: Omit<Announcement, 'id' | 'created_at'>) {
+  const { data, error } = await supabase.from('announcements').insert(payload).select().single();
+  if (error) throw error;
+  return data as Announcement;
+}
+export async function updateAnnouncement(id: string, patch: Partial<Announcement>) {
+  const { data, error } = await supabase.from('announcements').update(patch).eq('id', id).select().single();
+  if (error) throw error;
+  return data as Announcement;
+}
+
+// Payroll - Salaries
+export async function listSalaries(staffId: string): Promise<Salary[]> {
+  const { data, error } = await supabase.from('salaries').select('*').eq('staff_id', staffId).order('month', { ascending: false });
+  if (error) throw error;
+  return data as Salary[];
+}
+export async function createSalary(payload: Omit<Salary, 'id' | 'created_at'>) {
+  const { data, error } = await supabase.from('salaries').insert(payload).select().single();
+  if (error) throw error;
+  return data as Salary;
+}
+export async function updateSalary(id: string, patch: Partial<Salary>) {
+  const { data, error } = await supabase.from('salaries').update(patch).eq('id', id).select().single();
+  if (error) throw error;
+  return data as Salary;
+}
+
+// Vendors
+export async function listVendors(orgId: string): Promise<Vendor[]> {
+  const { data, error } = await supabase.from('vendors').select('*').eq('organization_id', orgId).order('created_at', { ascending: false });
+  if (error) throw error;
+  return data as Vendor[];
+}
+export async function createVendor(payload: Omit<Vendor, 'id'> & { organization_id: string }) {
+  const { data, error } = await supabase.from('vendors').insert(payload).select().single();
+  if (error) throw error;
+  return data as Vendor;
+}
+export async function updateVendor(id: string, patch: Partial<Vendor>) {
+  const { data, error } = await supabase.from('vendors').update(patch).eq('id', id).select().single();
+  if (error) throw error;
+  return data as Vendor;
+}
+
+// Org Members (using profiles + organization_members)
+export async function listOrgMembers(orgId: string): Promise<OrgMember[]> {
+  const { data, error } = await supabase
+    .from('organization_members')
+    .select('*, profiles!inner(name, email)')
+    .eq('organization_id', orgId);
+  if (error) throw error;
+  return (data || []).map((m: any) => ({
+    id: m.id,
+    name: m.profiles?.name || '',
+    email: m.profiles?.email || '',
+    role: m.role,
+    last_active: m.updated_at || m.created_at,
+    status: 'active' as const,
+  })) as OrgMember[];
+}
+export async function inviteOrgMember(orgId: string, email: string, role: OrgMember['role']) {
+  // This would typically send an invite email and create a pending member
+  // For now, we'll just return a mock response
+  return { success: true };
+}

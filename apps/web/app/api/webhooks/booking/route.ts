@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import crypto from "crypto";
 import { engineDb } from "@/lib/bookings/server";
+import { verifyRazorpaySignature } from "@/lib/payments/signature";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,10 +13,9 @@ export async function POST(req: Request) {
   const raw = await req.text();
   const signature = req.headers.get("x-razorpay-signature") || "";
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  if (!secret) return NextResponse.json({ error: "Webhook secret not configured" }, { status: 500 });
+  if (!secret) return NextResponse.json({ error: "Webhook secret not configured" }, { status: 503 });
 
-  const expected = crypto.createHmac("sha256", secret).update(raw).digest("hex");
-  if (!signature || expected.length !== signature.length || !crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature))) {
+  if (!verifyRazorpaySignature(raw, signature, secret)) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 

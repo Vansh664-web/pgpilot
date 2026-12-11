@@ -46,16 +46,22 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const scope = await resolveScope(req, { surface: "owner" });
-  const db = serviceDb();
 
-  if (scope.mode === "demo" || !scope.organizationId || !db) {
+  // Authentication first: an anonymous caller learns nothing about how the
+  // server is configured, only that this needs a session.
+  if (scope.mode !== "live" || !scope.userId) {
+    return NextResponse.json({ error: "Sign in to upload knowledge documents." }, { status: 401 });
+  }
+  if (!["owner", "manager"].includes(scope.role)) {
+    return NextResponse.json({ error: "Only owners and managers can upload knowledge." }, { status: 403 });
+  }
+
+  const db = serviceDb();
+  if (!db || !scope.organizationId) {
     return NextResponse.json(
       { error: "Connect Supabase with SUPABASE_SERVICE_ROLE_KEY to index documents." },
       { status: 503 }
     );
-  }
-  if (!["owner", "manager"].includes(scope.role)) {
-    return NextResponse.json({ error: "Only owners and managers can upload knowledge." }, { status: 403 });
   }
 
   const form = await req.formData().catch(() => null);

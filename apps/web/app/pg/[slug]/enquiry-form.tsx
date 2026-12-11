@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { createEnquiry } from "@/lib/data";
 
-export function EnquiryForm({ propertyId }: { propertyId: string }) {
+export function EnquiryForm({ propertyId, demo = false }: { propertyId: string; demo?: boolean }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
@@ -11,13 +11,19 @@ export function EnquiryForm({ propertyId }: { propertyId: string }) {
   const [done, setDone] = useState(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (demo) { setDone(true); return; }
     setSaving(true);
     try {
       await createEnquiry({ property_id: propertyId, name: name.trim(), phone: phone.trim(), message: message.trim() || null, preferred_visit_date: date || null });
       setDone(true); setName(""); setPhone(""); setMessage(""); setDate("");
     } finally { setSaving(false); }
   }
-  if (done) return <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">Enquiry sent. The owner will contact you soon.</div>;
+  if (done)
+    return (
+      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+        {demo ? "This is a demo listing, so no enquiry was sent. Open a live listing to contact an owner." : "Enquiry sent. The owner will contact you soon."}
+      </div>
+    );
   return (
     <form onSubmit={submit} className="space-y-3">
       <input value={name} onChange={e=>setName(e.target.value)} required placeholder="Your name" className="h-11 w-full rounded-xl border border-border px-3 text-sm" />

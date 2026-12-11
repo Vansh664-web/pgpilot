@@ -1,50 +1,75 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { LogOut, Plus, ShieldCheck, UserRoundCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { visitors as seed, type Visitor } from "@/lib/ops-demo";
+import { listVisitors, createVisitor, listVisitorLogs, createVisitorLog, updateVisitorLog } from "@/lib/data";
+import { supabase } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { useProperty } from "../property-context";
 
 type Filter = "all" | "inside" | "pending" | "exited";
 
 export default function VisitorsPage() {
-  const [list, setList] = useState<Visitor[]>(seed);
+  const { propertyId } = useProperty();
+  const [list, setList] = useState<Visitor[]>([]);
+  const [logs, setLogs] = useState<VisitorLog[]>([]);
   const [filter, setFilter] = useState<Filter>("all");
   const [form, setForm] = useState({ name: "", phone: "", tenant: "", room: "", purpose: "Family visit" });
   const [message, setMessage] = useState<string | null>(null);
 
-  const inside = list.filter((v) => v.status === "inside").length;
+  async function load() {
+    if (!propertyId) return;
+    const [v, l] = await Promise.all([listVisitors(propertyId), listVisitorLogs(propertyId)]);
+    setList(v);
+    setLogs(l);
+  }
+  useEffect(() => { load(); }, [propertyId]);
+
+  const inside = logs.filter((v) => v.exited_at === null).length;
   const pending = list.filter((v) => v.status === "pending").length;
-  const exited = list.filter((v) => v.status === "exited").length;
+  const exited = logs.filter((v) => v.exited_at !== null).length;
 
-  const visible = useMemo(() => (filter === "all" ? list : list.filter((v) => v.status === filter)), [list, filter]);
+  const visible = filter === "all" ? logs : logs.filter((v) => {
+    if (filter === "inside") return v.exited_at === null;
+    if (filter === "exited") return v.exited_at !== null;
+    return true;
+  });
 
-  function addVisitor() {
-    if (!form.name.trim() || !form.tenant.trim()) return;
-    setList((l) => [
-      { id: `v-${Date.now()}`, name: form.name.trim(), phone: form.phone.trim() || "—", tenant: form.tenant.trim(), room: form.room.trim() || "—", purpose: form.purpose, inAt: null, outAt: null, status: "pending" },
-      ...l,
-    ]);
-    setMessage(`Entry request logged for ${form.name.trim()}. Approve it at the gate to mark them inside.`);
-    setForm({ name: "", phone: "", tenant: "", room: "", purpose: "Family visit" });
+  async function addVisitor() {
+    if (!form.name.trim() || !propertyId) return;
+    setMessage("Saving...");
+    try {
+      const visitor = await createVisitor({ property_id: propertyId, name: form.name.trim(), phone: form.phone.trim() || null });
+      await createVisitorLog({ property_id: propertyId, visitor_id: visitor.id, entered_at: new Date().toISOString(), purpose: form.purpose, exited_at: null });
+      setForm({ name: "", phone: "", tenant: "", room: "", purpose: "Family visit" });
+      setMessage(`Entry request logged for ${visitor.name}.`);
+      await load();
+    } catch (e: any) {
+      setMessage(e.message || "Failed to log visitor");
+    }
   }
 
-  function approve(id: string) {
-    const now = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
-    setList((l) => l.map((v) => (v.id === id ? { ...v, status: "inside", inAt: now } : v)));
-    setMessage("Visitor approved and marked inside the property.");
+  async function approve(visitorId: string) {
+    try {
+      const now = new Date().toISOString();
+      await createVisitorLog({ property_id: propertyId!, visitor_id: visitorId, entered_at: now, purpose: "Approved entry", exited_at: null });
+      setMessage("Visitor approved and marked inside the property.");
+      await load();
+    } catch (e: any) { setMessage(e.message || "Failed to approve"); }
   }
 
-  function exit(id: string) {
-    const now = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
-    setList((l) => l.map((v) => (v.id === id ? { ...v, status: "exited", outAt: now } : v)));
-    setMessage("Visitor checked out.");
+  async function exit(logId: string) {
+    try {
+      await updateVisitorLog(logId, { exited_at: new Date().toISOString() });
+      setMessage("Visitor checked out.");
+      await load();
+    } catch (e: any) { setMessage(e.message || "Failed to check out"); }
   }
 
   const filters: { id: Filter; label: string; count: number }[] = [
-    { id: "all", label: "All", count: list.length },
+    { id: "all", label: "All", count: logs.length },
     { id: "inside", label: "Inside", count: inside },
     { id: "pending", label: "Awaiting approval", count: pending },
     { id: "exited", label: "Exited", count: exited },
@@ -53,7 +78,7 @@ export default function VisitorsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm text-muted-foreground">Sunrise PG · Gate register</p>
+        <p className="text-sm text-muted-foreground">Gate register</p>
         <h1 className="text-2xl font-semibold tracking-tight mt-1">Visitors</h1>
         <p className="text-sm text-muted-foreground mt-1">Log every entry, approve visitors at the gate and keep a night-safe record of who is inside.</p>
       </div>
@@ -85,7 +110,6 @@ export default function VisitorsPage() {
                 <thead className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
                     <th className="py-2 pr-3 font-medium">Visitor</th>
-                    <th className="py-2 pr-3 font-medium">Visiting</th>
                     <th className="py-2 pr-3 font-medium">Purpose</th>
                     <th className="py-2 pr-3 font-medium">In</th>
                     <th className="py-2 pr-3 font-medium">Out</th>
@@ -94,22 +118,26 @@ export default function VisitorsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((v) => (
-                    <tr key={v.id} className="border-b last:border-0">
-                      <td className="py-3 pr-3"><div className="font-medium">{v.name}</div><div className="text-xs text-muted-foreground">{v.phone}</div></td>
-                      <td className="py-3 pr-3">{v.tenant}<div className="text-xs text-muted-foreground">Room {v.room}</div></td>
-                      <td className="py-3 pr-3">{v.purpose}</td>
-                      <td className="py-3 pr-3">{v.inAt || "—"}</td>
-                      <td className="py-3 pr-3">{v.outAt || "—"}</td>
-                      <td className="py-3 pr-3"><VisitorBadge status={v.status} /></td>
-                      <td className="py-3">
-                        {v.status === "pending" && <button onClick={() => approve(v.id)} className="h-8 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-medium">Approve entry</button>}
-                        {v.status === "inside" && <button onClick={() => exit(v.id)} className="h-8 px-3 rounded-lg border border-border text-xs font-medium">Mark exit</button>}
-                        {v.status === "exited" && <span className="text-xs text-muted-foreground">Closed</span>}
-                      </td>
-                    </tr>
-                  ))}
-                  {visible.length === 0 && <tr><td colSpan={7} className="py-8 text-center text-sm text-muted-foreground">No visitors in this view.</td></tr>}
+                  {visible.map((v) => {
+                    const visitor = list.find(x => x.id === v.visitor_id);
+                    return (
+                      <tr key={v.id} className="border-b last:border-0">
+                        <td className="py-3 pr-3"><div className="font-medium">{visitor?.name || "Unknown"}</div><div className="text-xs text-muted-foreground">{visitor?.phone || "—"}</div></td>
+                        <td className="py-3 pr-3">{v.purpose || "—"}</td>
+                        <td className="py-3 pr-3">{v.entered_at ? new Date(v.entered_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }) : "—"}</td>
+                        <td className="py-3 pr-3">{v.exited_at ? new Date(v.exited_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }) : "—"}</td>
+                        <td className="py-3 pr-3"><VisitorBadge status={v.exited_at ? "exited" : "inside"} /></td>
+                        <td className="py-3">
+                          {v.exited_at === null ? (
+                            <button onClick={() => exit(v.id)} className="h-8 px-3 rounded-lg border border-border text-xs font-medium">Mark exit</button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Closed</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {visible.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-sm text-muted-foreground">No visitors in this view.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -124,22 +152,8 @@ export default function VisitorsPage() {
           <CardContent className="pt-0 space-y-3">
             <Field label="Visitor name"><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Full name" className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm" /></Field>
             <Field label="Phone"><input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+91" className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm" /></Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Visiting tenant"><input value={form.tenant} onChange={(e) => setForm({ ...form, tenant: e.target.value })} placeholder="Tenant" className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm" /></Field>
-              <Field label="Room"><input value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} placeholder="101" className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm" /></Field>
-            </div>
-            <Field label="Purpose">
-              <select value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm">
-                <option>Family visit</option>
-                <option>Friend</option>
-                <option>Delivery</option>
-                <option>Medical visit</option>
-                <option>Other</option>
-              </select>
-            </Field>
-            <button onClick={addVisitor} disabled={!form.name.trim() || !form.tenant.trim()} className="h-10 w-full rounded-lg bg-primary text-primary-foreground text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50">
-              <Plus className="h-4 w-4" /> Log visitor
-            </button>
+            <Field label="Purpose"><select value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm"><option>Family visit</option><option>Friend</option><option>Delivery</option><option>Medical visit</option><option>Other</option></select></Field>
+            <button onClick={addVisitor} disabled={!form.name.trim()} className="h-10 w-full rounded-lg bg-primary text-primary-foreground text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50"><Plus className="h-4 w-4" /> Log visitor</button>
           </CardContent>
         </Card>
       </div>
@@ -147,9 +161,8 @@ export default function VisitorsPage() {
   );
 }
 
-function VisitorBadge({ status }: { status: Visitor["status"] }) {
+function VisitorBadge({ status }: { status: "inside" | "exited" }) {
   if (status === "inside") return <Badge variant="low">Inside</Badge>;
-  if (status === "pending") return <Badge variant="medium">Pending</Badge>;
   return <Badge variant="secondary">Exited</Badge>;
 }
 

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { rentInvoiceFor } from '@/lib/billing';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,10 +24,8 @@ export async function GET(request: Request) {
   for (const t of tenants || []) {
     const { data: existing } = await db.from('payments').select('id').eq('tenant_id', t.id).eq('month', month).maybeSingle();
     if (existing) continue;
-    const { error } = await db.from('payments').insert({
-      tenant_id: t.id, property_id: t.property_id, month,
-      amount_due: Number(t.monthly_rent || 0), amount_paid: 0, status: 'pending', mode: null, electricity_amount: 0
-    });
+    const invoice = rentInvoiceFor(t, month);
+    const { error } = await db.from('payments').insert({ ...invoice, mode: null });
     if (!error) created++;
   }
 

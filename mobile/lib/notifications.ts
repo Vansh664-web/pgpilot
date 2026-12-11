@@ -1,17 +1,12 @@
-import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
-import { supabase } from './supabase';
+import { Platform } from 'react-native';
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: false,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async () => ({ shouldShowAlert: true, shouldPlaySound: false, shouldSetBadge: false }),
 });
 
-export async function registerForPushNotificationsAsync(userId: string) {
+export async function registerForPushNotificationsAsync() {
   if (Platform.OS === 'web') return null;
   const { status: existingStatus } = await Notifications.getPermissionsAsync();
   let finalStatus = existingStatus;
@@ -20,12 +15,7 @@ export async function registerForPushNotificationsAsync(userId: string) {
     finalStatus = status;
   }
   if (finalStatus !== 'granted') return null;
-
-  const projectId = Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
-  const tokenData = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined as any);
-  const token = tokenData.data;
-
-  // Save to Supabase profiles (upsert). Table/column may be created by migration.
-  await supabase.from('profiles').upsert({ id: userId, expo_push_token: token, updated_at: new Date().toISOString() }).select().maybeSingle();
-  return token;
+  const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+  const token = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined as any);
+  return token.data;
 }
