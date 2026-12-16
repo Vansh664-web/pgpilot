@@ -1,53 +1,40 @@
 # Dependencies
 node_modules/
-pnpm-lock.yaml
-yarn-lock
-package-lock.json
+.pnpm-store/
 
 # Production build
 .next/
-!.next/standalone
+out/
+dist/
+build/
 
 # Environment variables
-.env*
+.env
+.env.*
 !.env.example
 
-# Next.js specific
-/.next/
-/output/
-/out/
-
-# Expo
+# Expo / React Native
 .expo/
+.expo-shared/
 debug-config.json
+*.apk
+*.aab
+*.ipa
+google-services.json
+GoogleService-Info.plist
 
-# Capacitor/Android/iOS
-/app/app/*.apk
-/app/app/*.aab
-/app/app/google-services.json
-/app/app/google-services
-/app/app/GoogleService-Info.plist
-/app/app/ios
-/app/app/android
-
-# TypeScript
+# Test / tooling artifacts
+coverage/
+playwright-report/
+test-results/
 *.tsbuildinfo
-tsconfig.tsbuildinfo
+next-env.d.ts
 
 # Misc
 .DS_Store
 .vscode/
+.idea/
 *.swp
 *.swo
-lib/types.ts
-lib/data.ts
-
-# Supabase
-supabase/functions/*
-!supabase/migrations/
-
-# Docker
-.dockerignore
-
-# PGPilot specific
+.claude/
 .pgpilot/
