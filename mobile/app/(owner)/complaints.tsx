@@ -1,76 +1,143 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, Pressable } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, Text, ScrollView, Pressable, RefreshControl, SafeAreaView, Modal, TextInput, Alert } from 'react-native';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { shortDate } from '../../lib/format';
-import type { Ticket } from '../../lib/types';
 
-const filters = ['open','in_progress','resolved','all'] as const;
+type Ticket = {
+  id: string;
+  property_id: string;
+  room_id: string | null;
+  title: string;
+  status: 'open' | 'in_progress' | 'resolved';
+  priority: 'low' | 'medium' | 'high';
+  created_at: string;
+  category?: string | null;
+  assigned_to?: string | null;
+  notes?: string | null;
+  resolved_at?: string | null;
+};
 
-export default function Complaints() {
+type Room = { id: string; name: string };
+
+export default function ComplaintsScreen() {
   const { profile } = useAuth();
-  const propertyId = profile?.property_id || '11111111-1111-1111-1111-111111111111';
   const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [filter, setFilter] = useState<(typeof filters)[number]>('open');
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [filter, setFilter] = useState<'all'|'open'|'in_progress'|'resolved'>('all');
+  const [showForm, setShowForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({ title: '', category: 'Plumbing', room_id: '', priority: 'medium' as 'low'|'medium'|'high', assigned_to: '', notes: '' });
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    let q = supabase.from('maintenance_tickets').select('*').eq('property_id', propertyId).order('created_at', { ascending: false });
-    const { data } = await q;
-    setTickets((data || []) as any);
-  }, [propertyId]);
+    if (!profile?.property_id) return;
+    const { data: t } = await supabase.from('maintenance_tickets').select('*').eq('property_id', profile.property_id).order('created_at', { ascending: false });
+    const { data: r } = await supabase.from('rooms').select('id,name').eq('property_id', profile.property_id);
+    setTickets((t || []) as Ticket[]);
+    setRooms((r || []) as Room[]);
+    setLoading(false);
+  }, [profile?.property_id]);
+
   useEffect(() => { load(); }, [load]);
   const onRefresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
 
-  async function setStatus(id: string, status: Ticket['status']) {
-    await supabase.from('maintenance_tickets').update({ status, resolved_at: status === 'resolved' ? new Date().toISOString() : null }).eq('id', id);
-    await load();
+  const filtered = tickets.filter(t => filter === 'all' || t.status === filter);
+  const counts = { open: tickets.filter(t=>t.status==='open').length, in_progress: tickets.filter(t=>t.status==='in_progress').length, resolved: tickets.filter(t=>t.status==='resolved').length };
+
+  async function addTicket() {
+    if (!form.title.trim() || !profile?.property_id) return;
+    setSaving(true);
+    try {
+      const { error } = await supabase.from('maintenance_tickets').insert({
+        property_id: profile.property_id, title: form.title.trim(), category: form.category,
+        room_id: form.room_id || null, priority: form.priority, status: 'open',
+        assigned_to: form.assigned_to || null, notes: form.notes || null,
+      });
+      if (error) throw error;
+      setForm({ title: '', category: 'Plumbing', room_id: '', priority: 'medium', assigned_to: '', notes: '' });
+      setShowForm(false);
+      await load();
+    } catch (e: any) { Alert.alert('Error', e.message); }
+    finally { setSaving(false); }
   }
 
-  const shown = tickets.filter(t => filter === 'all' ? true : t.status === filter);
+  async function setStatus(t: Ticket, status: Ticket['status']) {
+    const { error } = await supabase.from('maintenance_tickets').update({ status, resolved_at: status === 'resolved' ? new Date().toISOString() : null }).eq('id', t.id);
+    if (error) { Alert.alert('Error', error.message); return; }
+    setTickets(prev => prev.map(x => x.id === t.id ? { ...x, status } : x));
+  }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }} edges={['left','right']}>
-      <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />} contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
-        <Text style={{ fontSize: 22, fontWeight: '700', color: '#111827' }}>Complaints</Text>
-        <Text style={{ fontSize: 13, color: '#6B7280', marginTop: 4, marginBottom: 12 }}>Track and resolve tenant issues.</Text>
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
-          {filters.map(f => (
-            <Pressable key={f} onPress={() => setFilter(f)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: filter===f ? '#4F6EF7' : 'white', borderWidth: 1, borderColor: filter===f ? '#4F6EF7' : '#E5E7EB' }}>
-              <Text style={{ fontSize: 12, color: filter===f ? 'white' : '#374151', textTransform: 'capitalize' }}>{f.replace('_',' ')}</Text>
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
+      <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <View>
+            <Text style={{ fontSize: 12, color: '#6B7280' }}>Complaints & Maintenance</Text>
+            <Text style={{ fontSize: 22, fontWeight: '700', color: '#111827', marginTop: 2 }}>Complaints</Text>
+          </View>
+          <Pressable onPress={() => setShowForm(!showForm)} style={{ height: 40, backgroundColor: '#4F6EF7', borderRadius: 10, paddingHorizontal:      16, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: 'white', fontWeight: '600', fontSize: 14 }}>{showForm ? 'Close' : 'Log complaint'}</Text>
+          </Pressable>
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Kpi label="Open" value={String(counts.open)} tone="#EF4444" />
+          <Kpi label="In progress" value={String(counts.in_progress)} tone="#F59E0B" />
+          <Kpi label="Resolved" value={String(counts.resolved)} tone="#10B981" />
+        </View>
+
+        {showForm && (
+          <View style={{ backgroundColor: 'white', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E5E7EB', gap: 12 }}>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: '#111827' }}>Log a complaint</Text>
+            <View style={{ gap: 10 }}>
+              <View><Text style={{ fontSize: 12, fontWeight: '500', color: '#374151', marginBottom: 4 }}>Issue</Text><TextInput value={form.title} onChangeText={e => setForm({...form, title: e})} placeholder="e.g. Geyser not heating in Room 102" style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal:      12, backgroundColor: '#F9FAFB', fontSize: 14 }} /></View>
+              <View><Text style={{ fontSize: 12, fontWeight: '500', color: '#374151', marginBottom: 4 }}>Category</Text><select value={form.category} onChange={e => setForm({...form, category: e.target.value})} style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal:      12, backgroundColor: '#F9FAFB', fontSize: 14 }}><option>Plumbing</option><option>Electrical</option><option>Wi-Fi</option><option>Housekeeping</option><option>Food</option><option>Other</option></select></View>
+              <View><Text style={{ fontSize: 12, fontWeight: '500', color: '#374151', marginBottom: 4 }}>Room</Text><select value={form.room_id} onChange={e => setForm({...form, room_id: e.target.value})} style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal:      12, backgroundColor: '#F9FAFB', fontSize: 14 }}><option value="">Select room</option>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></View>
+              <View><Text style={{ fontSize: 12, fontWeight: '500', color: '#374151', marginBottom: 4 }}>Priority</Text><select value={form.priority} onChange={e => setForm({...form, priority: e.target.value as any})} style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal:      12, backgroundColor: '#F9FAFB', fontSize: 14 }}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></View>
+              <View><Text style={{ fontSize: 12, fontWeight: '500', color: '#374151', marginBottom: 4 }}>Assign to</Text><TextInput value={form.assigned_to} onChangeText={e => setForm({...form, assigned_to: e})} placeholder="Ramesh (Plumber)" style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal:      12, backgroundColor: '#F9FAFB', fontSize: 14 }} /></View>
+              <View><Text style={{ fontSize: 12, fontWeight: '500', color: '#374151', marginBottom: 4 }}>Notes</Text><TextInput value={form.notes} onChangeText={e => setForm({...form, notes: e})} placeholder="Additional details" style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal:      12, backgroundColor: '#F9FAFB', fontSize: 14 }} /></View>
+            </View>
+            <Pressable onPress={addTicket} disabled={saving || !form.title.trim()} style={{ height: 48, backgroundColor: '#4F6EF7', borderRadius: 12, alignItems: 'center', justifyContent: 'center', opacity: saving || !form.title.trim() ? 0.5 : 1 }}><Text style={{ color: 'white', fontWeight: '600', fontSize: 14 }}>{saving?'Saving...':'Save complaint'}</Text></Pressable>
+          </View>
+        )}
+
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {(['all','open','in_progress','resolved'] as const).map(s => (
+            <Pressable key={s} onPress={() => setFilter(s)} style={{ flex: 1, paddingVertical: 8, borderRadius: 10, backgroundColor: filter===s ? '#4F6EF7' : 'white', borderWidth: 1, borderColor: filter===s ? '#4F6EF7' : '#E5E7EB', alignItems: 'center' }}>
+              <Text style={{ color: filter===s ? 'white' : '#374151', fontSize: 12, fontWeight: '500', textTransform: 'capitalize' }}>{s==='in_progress'?'In progress':s}</Text>
             </Pressable>
           ))}
         </View>
 
-        <View style={{ gap: 10 }}>
-          {shown.map(t => (
-            <View key={t.id} style={{ backgroundColor: 'white', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#E5E7EB' }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontWeight: '600', color: '#111827' }}>{t.title}</Text>
-                  <Text style={{ fontSize: 12, color: '#6B7280', marginTop: 4 }}>{t.category || 'General'} · {shortDate(t.created_at)}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {filtered.map(t => {
+            const room = rooms.find(r => r.id === t.room_id);
+            return (
+              <View key={t.id} style={{ flex: 1, minWidth: 160, backgroundColor: 'white', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#E5E7EB' }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <Text style={{ fontSize: 14, fontWeight: '600', color: '#111827' }}>{t.title}</Text>
+                  <View style={{ paddingHorizontal:      8, paddingVertical: 2, borderRadius: 999, backgroundColor: t.priority==='high'?'#FEF2F2':t.priority==='medium'?'#FFFBEB':'#ECFDF5' }}>
+                    <Text style={{ fontSize: 10, fontWeight: '500', color: t.priority==='high'?'#DC2626':t.priority==='medium'?'#B45309':'#047857' }}>{t.priority}</Text>
+                  </View>
                 </View>
-                <StatusPill status={t.status} />
+                <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 4 }}>{room?.name || 'General'} · {t.category || 'Other'}</Text>
+                <View style={{ flexDirection: 'row', gap: 4, marginTop: 8 }}>
+                  <Pressable onPress={() => setStatus(t, 'open')} style={{ flex: 1, height: 32, backgroundColor: t.status==='open'?'#4F6EF7':'white', borderWidth: 1, borderColor: t.status==='open'?'#4F6EF7':'#D1D5DB', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.status==='open'?'white':'#374151', fontSize: 11, fontWeight: '500' }}>Open</Text></Pressable>
+                  <Pressable onPress={() => setStatus(t, 'in_progress')} style={{ flex: 1, height: 32, backgroundColor: t.status==='in_progress'?'#4F6EF7':'white', borderWidth: 1, borderColor: t.status==='in_progress'?'#4F6EF7':'#D1D5DB', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.status==='in_progress'?'white':'#374151', fontSize: 11, fontWeight: '500' }}>In progress</Text></Pressable>
+                  <Pressable onPress={() => setStatus(t, 'resolved')} style={{ flex: 1, height: 32, backgroundColor: t.status==='resolved'?'#10B981':'white', borderWidth: 1, borderColor: t.status==='resolved'?'#10B981':'#D1D5DB', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.status==='resolved'?'white':'#374151', fontSize: 11, fontWeight: '500' }}>Resolve</Text></Pressable>
+                </View>
               </View>
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-                {t.status !== 'in_progress' && t.status !== 'resolved' && <SmallBtn label="Mark in progress" onPress={() => setStatus(t.id,'in_progress')} />}
-                {t.status !== 'resolved' && <SmallBtn label="Resolve" onPress={() => setStatus(t.id,'resolved')} tone="green" />}
-              </View>
-            </View>
-          ))}
-          {shown.length === 0 && <Text style={{ color: '#6B7280', paddingVertical: 20, textAlign: 'center' }}>No complaints in this filter.</Text>}
+            );
+          })}
+          {filtered.length === 0 && <View style={{ width: '100%', padding: 40, alignItems: 'center' }}><Text style={{ color: '#9CA3AF' }}>No complaints in this view.</Text></View>}
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function StatusPill({ status }: { status: string }) {
-  const map: any = { open: ['#FEF2F2','#B91C1C'], in_progress: ['#FFFBEB','#B45309'], resolved: ['#ECFDF5','#047857'] };
-  const [bg, fg] = map[status] || ['#F3F4F6','#374151'];
-  return <View style={{ backgroundColor: bg, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}><Text style={{ color: fg, fontSize: 11, fontWeight: '600', textTransform: 'capitalize' }}>{status.replace('_',' ')}</Text></View>;
-}
-function SmallBtn({ label, onPress, tone }: { label: string; onPress: () => void; tone?: 'green' }) {
-  return <Pressable onPress={onPress} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: tone==='green' ? '#ECFDF5' : '#F3F4F6' }}><Text style={{ fontSize: 12, fontWeight: '500', color: tone==='green' ? '#047857' : '#374151' }}>{label}</Text></Pressable>;
+function Kpi({ label, value, tone }: { label: string; value: string; tone: string }) {
+  return <View style={{ flex: 1, backgroundColor: 'white', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#E5E7EB' }}><Text style={{ fontSize: 11, color: '#6B7280' }}>{label}</Text><Text style={{ fontSize: 20, fontWeight: '700', color: tone, marginTop: 6 }}>{value}</Text></View>;
 }

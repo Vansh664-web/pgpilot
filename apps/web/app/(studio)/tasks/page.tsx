@@ -1,58 +1,83 @@
+import type { Task, Attendance } from "@/lib/types";
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, ClipboardList, Clock, ListChecks, Plus, Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { attendance as attendanceSeed, tasks as taskSeed, type AttendanceRow, type Task } from "@/lib/ops-demo";
+import { listTasks, createTask, updateTask, listAttendance, upsertAttendance, listStaffMembers } from "@/lib/data";
 import { shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useProperty } from "../property-context";
 
 type Tab = "board" | "attendance";
 
-const statusOrder: Task["status"][] = ["todo", "doing", "done"];
-const statusLabel: Record<Task["status"], string> = { todo: "To do", doing: "In progress", done: "Done" };
+const statusOrder: Task["status"][] = ["open", "in_progress", "done"];
+const statusLabel: Record<Task["status"], string> = { open: "To do", in_progress: "In progress", done: "Done", cancelled: "Cancelled" };
 
 export default function TasksPage() {
+  const { propertyId } = useProperty();
   const [tab, setTab] = useState<Tab>("board");
-  const [tasks, setTasks] = useState<Task[]>(taskSeed);
-  const [rows] = useState<AttendanceRow[]>(attendanceSeed);
-  const [form, setForm] = useState({ title: "", assignee: "Ramesh", due: "2026-12-13" });
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [staff, setStaff] = useState<{id:string; name:string; role:string}[]>([]);
+  const [attendanceData, setAttendanceData] = useState<Record<string, Attendance[]>>({});
+  const [form, setForm] = useState({ title: "", assignee: "", due: "2026-12-13", category: "maintenance", priority: "medium" as "low"|"medium"|"high" });
   const [message, setMessage] = useState<string | null>(null);
+  const [attendanceMonth, setAttendanceMonth] = useState("2026-12");
 
-  const open = tasks.filter((t) => t.status !== "done").length;
-  const dueToday = tasks.filter((t) => t.due <= "2026-12-11" && t.status !== "done").length;
+  async function load() {
+    if (!propertyId) return;
+    const [t, s] = await Promise.all([listTasks(propertyId), listStaffMembers(propertyId)]);
+    setTasks(t);
+    setStaff(s.filter(m => m.role !== 'owner').map(m => ({ id: m.id, name: m.name, role: m.role })));
+    // Load attendance for each staff member
+    for (const m of s.filter(m => m.role !== 'owner')) {
+      const a = await listAttendance(m.id, attendanceMonth);
+      setAttendanceData(prev => ({ ...prev, [m.id]: a }));
+    }
+  }
+  useEffect(() => { load(); }, [propertyId]);
+
+  const open = tasks.filter((t) => t.status !== "done" && t.status !== "cancelled").length;
+  const dueToday = tasks.filter((t) => t.due_at && t.due_at.slice(0,10) <= "2026-12-11" && t.status !== "done" && t.status !== "cancelled").length;
   const done = tasks.filter((t) => t.status === "done").length;
 
   function addTask() {
-    if (!form.title.trim()) return;
-    setTasks((l) => [{ id: `t-${Date.now()}`, title: form.title.trim(), assignee: form.assignee, category: "maintenance", due: form.due, priority: "medium", status: "todo" }, ...l]);
-    setMessage("Task added to the board.");
-    setForm({ ...form, title: "" });
+    if (!form.title.trim() || !form.assignee) return;
+    setMessage("Adding...");
+    createTask({ property_id: propertyId!, title: form.title.trim(), assigned_to: form.assignee, assignee: form.assignee, category: form.category, due_at: form.due, priority: form.priority, status: "open" })
+      .then(() => { setMessage("Task added to the board."); setForm({ ...form, title: "" }); load(); })
+      .catch((e: any) => setMessage(e.message || "Failed to add task"));
   }
 
   function advance(id: string) {
-    setTasks((l) => l.map((t) => {
-      if (t.id !== id) return t;
-      const next = t.status === "todo" ? "doing" : t.status === "doing" ? "done" : "done";
-      return { ...t, status: next };
-    }));
+    updateTask(id, { status: "in_progress" }).then(() => load());
+  }
+
+  function complete(id: string) {
+    updateTask(id, { status: "done" }).then(() => load());
   }
 
   function reopen(id: string) {
-    setTasks((l) => l.map((t) => (t.id === id ? { ...t, status: "doing" } : t)));
+    updateTask(id, { status: "in_progress" }).then(() => load());
   }
 
-  const totals = useMemo(() => ({
-    present: rows.reduce((s, r) => s + r.present, 0),
-    absent: rows.reduce((s, r) => s + r.absent, 0),
-    leave: rows.reduce((s, r) => s + r.leave, 0),
-  }), [rows]);
+  const totals = useMemo(() => {
+    let present = 0, absent = 0, leave = 0;
+    Object.values(attendanceData).forEach(rows => {
+      rows.forEach(r => {
+        if (r.status === 'present') present++;
+        else if (r.status === 'absent') absent++;
+        else if (r.status === 'leave') leave++;
+      });
+    });
+    return { present, absent, leave };
+  }, [attendanceData]);
 
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm text-muted-foreground">Sunrise PG · Team operations</p>
+        <p className="text-sm text-muted-foreground">Team operations</p>
         <h1 className="text-2xl font-semibold tracking-tight mt-1">Tasks & attendance</h1>
         <p className="text-sm text-muted-foreground mt-1">Assign work to staff, track completion and keep a monthly attendance sheet.</p>
       </div>
@@ -65,7 +90,7 @@ export default function TasksPage() {
 
       <div className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1 w-fit">
         {([{ id: "board", label: "Task board", icon: ClipboardList }, { id: "attendance", label: "Attendance", icon: Users }] as const).map((t) => (
-          <button key={t.id} onClick={() => setTab(t.id)} className={cn("h-9 rounded-lg px-4 text-sm font-medium inline-flex items-center gap-2", tab === t.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-secondary")}>
+          <button key={t.id} onClick={() => { setTab(t.id); setMessage(null); }} className={cn("h-9 rounded-lg px-4 text-sm font-medium", tab === t.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-secondary")}>
             <t.icon className="h-4 w-4" /> {t.label}
           </button>
         ))}
@@ -93,15 +118,15 @@ export default function TasksPage() {
                       </div>
                       <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
                         <span>{t.assignee} · {t.category}</span>
-                        <span>Due {shortDate(t.due)}</span>
+                        <span>Due {t.due_at ? shortDate(t.due_at.slice(0,10)) : "—"}</span>
                       </div>
                       <div className="mt-2.5">
                         {t.status === "done" ? (
                           <button onClick={() => reopen(t.id)} className="text-xs font-medium text-muted-foreground hover:text-foreground">Reopen</button>
+                        ) : t.status === "in_progress" ? (
+                          <button onClick={() => complete(t.id)} className="h-7 rounded-lg bg-emerald-600 text-white px-2.5 text-xs font-medium">Mark done</button>
                         ) : (
-                          <button onClick={() => advance(t.id)} className="h-7 rounded-lg border border-border px-2.5 text-xs font-medium hover:bg-secondary">
-                            {t.status === "todo" ? "Start work" : "Mark done"}
-                          </button>
+                          <button onClick={() => advance(t.id)} className="h-7 rounded-lg border border-border px-2.5 text-xs font-medium hover:bg-secondary">Start work</button>
                         )}
                       </div>
                     </div>
@@ -118,14 +143,10 @@ export default function TasksPage() {
             <CardHeader className="pb-3"><CardTitle className="text-base">Add a task</CardTitle></CardHeader>
             <CardContent className="pt-0 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
               <div className="md:col-span-2"><Field label="Task"><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Fix leaking tap in 202" className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm" /></Field></div>
-              <Field label="Assignee">
-                <select value={form.assignee} onChange={(e) => setForm({ ...form, assignee: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm">
-                  <option>Ramesh</option><option>Sunita</option><option>Mohan</option><option>Kiran</option><option>Vansh</option>
-                </select>
-              </Field>
+              <Field label="Assignee"><select value={form.assignee} onChange={(e) => setForm({ ...form, assignee: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm"><option value="">Select staff</option>{staff.map(s => <option key={s.id} value={s.name}>{s.name} ({s.role})</option>)}</select></Field>
               <div className="flex gap-2">
                 <Field label="Due"><input type="date" value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm" /></Field>
-                <button onClick={addTask} disabled={!form.title.trim()} className="mt-5 h-10 shrink-0 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground inline-flex items-center gap-1.5 disabled:opacity-50"><Plus className="h-4 w-4" /> Add task</button>
+                <button onClick={addTask} disabled={!form.title.trim() || !form.assignee} className="mt-5 h-10 shrink-0 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground inline-flex items-center gap-1.5 disabled:opacity-50"><Plus className="h-4 w-4" /> Add task</button>
               </div>
             </CardContent>
           </Card>
@@ -134,9 +155,11 @@ export default function TasksPage() {
 
       {tab === "attendance" && (
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">Attendance · December 2026</CardTitle>
-            <p className="text-sm text-muted-foreground">{totals.present} present days, {totals.absent} absent, {totals.leave} on leave across {rows.length} staff.</p>
+          <CardHeader className="pb-3 flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-base">Attendance</CardTitle>
+              <p className="text-sm text-muted-foreground">Month: <select value={attendanceMonth} onChange={e => { setAttendanceMonth(e.target.value); load(); }} className="ml-2 h-8 rounded-lg border border-border bg-background px-3 text-sm"><option value="2026-12">December 2026</option><option value="2026-11">November 2026</option><option value="2026-10">October 2026</option></select></p>
+            </div>
           </CardHeader>
           <CardContent className="pt-0">
             <div className="overflow-auto">
@@ -152,16 +175,20 @@ export default function TasksPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => {
-                    const total = r.present + r.absent + r.leave;
-                    const pct = Math.round((r.present / total) * 100);
+                  {staff.map((s) => {
+                    const rows = attendanceData[s.id] || [];
+                    const p = rows.filter(r => r.status === 'present').length;
+                    const a = rows.filter(r => r.status === 'absent').length;
+                    const l = rows.filter(r => r.status === 'leave').length;
+                    const total = p + a + l;
+                    const pct = total ? Math.round((p / total) * 100) : 0;
                     return (
-                      <tr key={r.id} className="border-b last:border-0">
-                        <td className="py-3 pr-3 font-medium">{r.name}</td>
-                        <td className="py-3 pr-3 text-muted-foreground">{r.role}</td>
-                        <td className="py-3 pr-3">{r.present}</td>
-                        <td className="py-3 pr-3">{r.absent}</td>
-                        <td className="py-3 pr-3">{r.leave}</td>
+                      <tr key={s.id} className="border-b last:border-0">
+                        <td className="py-3 pr-3 font-medium">{s.name}</td>
+                        <td className="py-3 pr-3 text-muted-foreground">{s.role}</td>
+                        <td className="py-3 pr-3">{p}</td>
+                        <td className="py-3 pr-3">{a}</td>
+                        <td className="py-3 pr-3">{l}</td>
                         <td className="py-3">
                           <div className="flex items-center gap-2">
                             <div className="h-1.5 w-24 rounded-full bg-secondary overflow-hidden"><div className={cn("h-full rounded-full", pct >= 90 ? "bg-emerald-500" : pct >= 75 ? "bg-amber-400" : "bg-rose-500")} style={{ width: `${pct}%` }} /></div>

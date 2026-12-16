@@ -1,3 +1,4 @@
+import type { BookingRequest, Visit, Checkflow } from "@/lib/types";
 "use client";
 
 import Link from "next/link";
@@ -7,7 +8,7 @@ import { supabase } from "@/lib/supabase/client";
 import { CalendarCheck, CalendarClock, Check, DoorOpen, Plus, UserRoundCheck, X, ArrowRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { bookingRequests, checkflows, visits, type BookingRequest, type Checkflow, type Visit } from "@/lib/ops-demo";
+import { listBookingRequests, updateBookingRequest, listVisits, createVisit, updateVisit, listCheckflows, updateCheckflow } from "@/lib/data";
 import { inr, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useProperty } from "../property-context";
@@ -24,68 +25,67 @@ export default function BookingsPage() {
   const { properties, propertyId } = useProperty();
   const property = properties.find((p) => p.id === propertyId);
   const [tab, setTab] = useState<Tab>("requests");
-  const [requests, setRequests] = useState<BookingRequest[]>(bookingRequests);
-  const [visitsList, setVisitsList] = useState<Visit[]>(visits);
-
-  useEffect(() => {
-    (async () => {
-      if (!propertyId) return;
-      try {
-        const { data } = await supabase.from("property_visits").select("*").eq("property_id", propertyId).order("created_at", { ascending: false }).limit(20);
-        if (data && data.length) {
-          setVisitsList(data.map((v: any) => ({
-            id: v.id,
-            name: v.name || "Visitor",
-            phone: v.phone || "",
-            property: property?.name || "Property",
-            date: (v.visit_at || v.created_at || "").slice(0,10),
-            time: (v.visit_at || "").slice(11,16) || "—",
-            status: v.status === "completed" ? "completed" : v.status === "cancelled" ? "cancelled" : "scheduled",
-          })));
-        }
-      } catch {}
-    })();
-  }, [propertyId, property?.name]);
-  const [flows, setFlows] = useState<Checkflow[]>(checkflows);
+  const [requests, setRequests] = useState<BookingRequest[]>([]);
+  const [visitsList, setVisitsList] = useState<Visit[]>([]);
+  const [flows, setFlows] = useState<Checkflow[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [visitForm, setVisitForm] = useState({ name: "", phone: "", slot: "2026-12-13T11:00" });
+
+  useEffect(() => {
+    if (!propertyId) return;
+    Promise.all([
+      listBookingRequests(propertyId),
+      listVisits(propertyId),
+      listCheckflows(propertyId)
+    ]).then(([r, v, f]) => {
+      setRequests(r);
+      setVisitsList(v);
+      setFlows(f);
+    });
+  }, [propertyId]);
 
   const pending = requests.filter((r) => r.status === "pending").length;
   const upcomingVisits = visitsList.filter((v) => v.status === "scheduled").length;
   const pendingIn = flows.filter((f) => f.type === "check-in" && f.status === "pending").length;
   const pendingOut = flows.filter((f) => f.type === "check-out" && f.status === "pending").length;
+  const flowTotal = flows.reduce((s, f) => s + f.deposit, 0);
 
   function decide(id: string, status: BookingRequest["status"]) {
-    setRequests((list) => list.map((r) => (r.id === id ? { ...r, status } : r)));
-    setMessage(status === "approved" ? "Booking approved. The bed is now reserved for this applicant." : "Request declined and the applicant notified.");
+    updateBookingRequest(id, { status }).then(() => {
+      setRequests(prev => prev.map(x => x.id === id ? { ...x, status } : x));
+      setMessage(status === "approved" ? "Booking approved. The bed is now reserved for this applicant." : "Request declined and the applicant notified.");
+    });
   }
 
   function scheduleVisit() {
-    if (!visitForm.name.trim() || !visitForm.phone.trim()) return;
-    setVisitsList((list) => [
-      { id: `vs-${Date.now()}`, name: visitForm.name.trim(), phone: visitForm.phone.trim(), property: property?.name || "Sunrise PG", date: visitForm.slot.slice(0, 10), time: visitForm.slot.slice(11, 16), status: "scheduled" },
-      ...list,
-    ]);
-    setMessage(`Visit scheduled for ${visitForm.name.trim()} on ${shortDate(visitForm.slot.slice(0, 10))} at ${visitForm.slot.slice(11, 16)}.`);
-    setVisitForm({ name: "", phone: "", slot: "2026-12-13T11:00" });
+    if (!visitForm.name.trim() || !visitForm.phone.trim() || !propertyId) return;
+    createVisit({ property_id: propertyId, name: visitForm.name.trim(), phone: visitForm.phone.trim(), visit_at: visitForm.slot, status: "scheduled" })
+      .then(() => {
+        setMessage(`Visit scheduled for ${visitForm.name.trim()} on ${shortDate(visitForm.slot.slice(0, 10))} at ${visitForm.slot.slice(11, 16)}.`);
+        setVisitForm({ name: "", phone: "", slot: "2026-12-13T11:00" });
+        setVisitsList(prev => [{ id: `vs-${Date.now()}`, name: visitForm.name.trim(), phone: visitForm.phone.trim(), property_id: propertyId, visit_at: visitForm.slot, status: "scheduled" }, ...prev]);
+      })
+      .catch((e: any) => setMessage(e.message || "Failed to schedule"));
   }
 
   function setVisitStatus(id: string, status: Visit["status"]) {
-    setVisitsList((list) => list.map((v) => (v.id === id ? { ...v, status } : v)));
+    updateVisit(id, { status }).then(() => {
+      setVisitsList(prev => prev.map(v => v.id === id ? { ...v, status } : v));
+    });
   }
 
   function completeFlow(id: string) {
-    setFlows((list) => list.map((f) => (f.id === id ? { ...f, status: "done" } : f)));
-    setMessage("Flow completed. The deposit ledger and bed status are updated.");
+    updateCheckflow(id, { status: "done" }).then(() => {
+      setFlows(prev => prev.map(f => f.id === id ? { ...f, status: "done" } : f));
+      setMessage("Flow completed. The deposit ledger and bed status are updated.");
+    });
   }
-
-  const flowTotal = useMemo(() => flows.reduce((s, f) => s + f.deposit, 0), [flows]);
 
   return (
     <div className="space-y-6">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <p className="text-sm text-muted-foreground">{property ? `${property.name} · ${property.city}` : "Sunrise PG"} · December 2026</p>
+          <p className="text-sm text-muted-foreground">{property ? `${property.name} · ${property.city}` : "Property"} · December 2026</p>
           <h1 className="text-2xl font-semibold tracking-tight mt-1">Bookings & visits</h1>
         </div>
         <Link
@@ -141,9 +141,9 @@ export default function BookingsPage() {
                         {r.note && <div className="mt-1 text-xs text-muted-foreground">{r.note}</div>}
                       </td>
                       <td className="py-3 pr-3">{r.room} · {r.bed}</td>
-                      <td className="py-3 pr-3">{shortDate(r.moveIn)}</td>
+                      <td className="py-3 pr-3">{shortDate(r.move_in)}</td>
                       <td className="py-3 pr-3">{r.months} months</td>
-                      <td className="py-3 pr-3">{shortDate(r.createdAt)}</td>
+                      <td className="py-3 pr-3">{shortDate(r.created_at)}</td>
                       <td className="py-3 pr-3"><StatusBadge status={r.status} /></td>
                       <td className="py-3">
                         {r.status === "pending" ? (
@@ -175,7 +175,7 @@ export default function BookingsPage() {
                 <div key={v.id} className="rounded-xl border border-border p-4 flex items-center justify-between gap-3 flex-wrap">
                   <div className="min-w-0">
                     <div className="text-sm font-medium">{v.name}</div>
-                    <div className="text-xs text-muted-foreground">{v.phone} · {shortDate(v.date)} at {v.time}</div>
+                    <div className="text-xs text-muted-foreground">{v.phone} · {shortDate(v.visit_at.slice(0,10))} at {v.visit_at.slice(11,16)}</div>
                   </div>
                   <div className="flex items-center gap-2">
                     <StatusBadge status={v.status} />
@@ -237,8 +237,8 @@ export default function BookingsPage() {
                 <tbody>
                   {flows.map((f) => (
                     <tr key={f.id} className="border-b last:border-0">
-                      <td className="py-3 pr-3 font-medium">{f.tenant}</td>
-                      <td className="py-3 pr-3">{f.room} · {f.bed}</td>
+                      <td className="py-3 pr-3 font-medium">{f.tenant_id.slice(0,8)}</td>
+                      <td className="py-3 pr-3">{f.room_id.slice(0,8)} · {f.bed_id.slice(0,8)}</td>
                       <td className="py-3 pr-3">{shortDate(f.date)}</td>
                       <td className="py-3 pr-3"><Badge variant={f.type === "check-in" ? "info" : "grape"}>{f.type === "check-in" ? "Check-in" : "Check-out"}</Badge></td>
                       <td className="py-3 pr-3">{inr(f.deposit)}</td>

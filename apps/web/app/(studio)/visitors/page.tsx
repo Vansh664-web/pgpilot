@@ -1,3 +1,4 @@
+import type { Visitor, VisitorLog } from "@/lib/types";
 "use client";
 
 import { useEffect, useState } from "react";
@@ -28,7 +29,7 @@ export default function VisitorsPage() {
   useEffect(() => { load(); }, [propertyId]);
 
   const inside = logs.filter((v) => v.exited_at === null).length;
-  const pending = list.filter((v) => v.status === "pending").length;
+  const pending = logs.filter(v => !v.entered_at).length;
   const exited = logs.filter((v) => v.exited_at !== null).length;
 
   const visible = filter === "all" ? logs : logs.filter((v) => {

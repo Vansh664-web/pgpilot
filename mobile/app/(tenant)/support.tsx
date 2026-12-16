@@ -63,7 +63,7 @@ export default function Support() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }} edges={['left','right']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
       <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
         <Text style={{ fontSize: 22, fontWeight: '700', color: '#111827' }}>Help & notice</Text>
 
@@ -73,7 +73,7 @@ export default function Support() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 10 }}>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {['Plumbing','Electrical','Wi-Fi','Housekeeping','Food','Other'].map(c => (
-                <Pressable key={c} onPress={() => setCategory(c)} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 999, backgroundColor: category===c ? '#4F6EF7' : '#F3F4F6' }}>
+                <Pressable key={c} onPress={() => setCategory(c)} style={{ paddingHorizontal:    10, paddingVertical: 7, borderRadius: 999, backgroundColor: category===c ? '#4F6EF7' : '#F3F4F6' }}>
                   <Text style={{ fontSize: 12, color: category===c ? 'white' : '#374151' }}>{c}</Text>
                 </Pressable>
               ))}
@@ -114,4 +114,4 @@ export default function Support() {
   );
 }
 
-const input = { height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal: 12, backgroundColor: '#FAFAFA' } as const;
+const input = { height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal:    12, backgroundColor: '#FAFAFA' } as const;

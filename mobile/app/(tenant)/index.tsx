@@ -83,7 +83,7 @@ export default function MyStay() {
   const upiUrl = `upi://pay?pa=${encodeURIComponent(property?.owner_upi_id || '')}&pn=${encodeURIComponent(property?.owner_name || 'PG Owner')}&am=${due}&cu=INR&tn=${encodeURIComponent('PG rent Dec 2026')}`;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }} edges={['left','right']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
       <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View>
@@ -137,7 +137,7 @@ export default function MyStay() {
             return (
               <Pressable key={k} onPress={() => toggleMeal(k)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' }}>
                 <Text style={{ fontSize: 14, color: '#111827', textTransform: 'capitalize' }}>{k}</Text>
-                <View style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: on ? '#ECFDF5' : '#FEF2F2' }}>
+                <View style={{ paddingHorizontal:    10, paddingVertical: 6, borderRadius: 999, backgroundColor: on ? '#ECFDF5' : '#FEF2F2' }}>
                   <Text style={{ fontSize: 12, fontWeight: '500', color: on ? '#047857' : '#B91C1C' }}>{on ? 'Eating today' : 'Skipping'}</Text>
                 </View>
               </Pressable>
@@ -150,7 +150,7 @@ export default function MyStay() {
 }
 
 function Badge({ label }: { label: string }) {
-  return <View style={{ backgroundColor: 'rgba(255,255,255,0.18)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 }}><Text style={{ color: 'white', fontSize: 11, fontWeight: '500' }}>{label}</Text></View>;
+  return <View style={{ backgroundColor: 'rgba(255,255,255,0.18)', paddingHorizontal:    10, paddingVertical: 6, borderRadius: 999 }}><Text style={{ color: 'white', fontSize: 11, fontWeight: '500' }}>{label}</Text></View>;
 }
 function Mini({ label, value }: { label: string; value: string }) {
   return <View style={{ flex: 1, backgroundColor: '#F9FAFB', borderRadius: 12, padding: 12 }}><Text style={{ fontSize: 11, color: '#6B7280' }}>{label}</Text><Text style={{ fontSize: 15, fontWeight: '600', color: '#111827', marginTop: 4 }}>{value}</Text></View>;

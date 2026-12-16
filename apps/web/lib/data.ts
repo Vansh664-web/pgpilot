@@ -1,4 +1,5 @@
 import { supabase } from './supabase/client';
+import type { BookingRequest, Visit, Checkflow } from "./types";
 import type { Property, Floor, Room, Bed, Tenant, Payment, Expense, Ticket, MeterReading, DepositSettlement, StaffMember } from './types';
 
 export async function listProperties(): Promise<Property[]> {
@@ -415,4 +416,63 @@ export async function inviteOrgMember(orgId: string, email: string, role: OrgMem
   // This would typically send an invite email and create a pending member
   // For now, we'll just return a mock response
   return { success: true };
+}
+
+
+export async function listDepositSettlements(propertyId: string): Promise<DepositSettlement[]> {
+  const { data, error } = await supabase.from('deposit_settlements').select('*').eq('property_id', propertyId).order('created_at', { ascending: false });
+  if (error) throw error;
+  return data as DepositSettlement[];
+}
+
+
+
+
+
+export async function listBookingRequests(propertyId: string): Promise<BookingRequest[]> {
+  const { data, error } = await supabase.from('booking_requests').select('*').eq('property_id', propertyId).order('created_at', { ascending: false });
+  if (error) throw error;
+  return data as BookingRequest[];
+}
+export async function createBookingRequest(payload: Omit<BookingRequest, 'id' | 'created_at' | 'status'>) {
+  const { data, error } = await supabase.from('booking_requests').insert({ ...payload, status: 'pending' }).select().single();
+  if (error) throw error;
+  return data as BookingRequest;
+}
+export async function updateBookingRequest(id: string, patch: Partial<BookingRequest>) {
+  const { data, error } = await supabase.from('booking_requests').update(patch).eq('id', id).select().single();
+  if (error) throw error;
+  return data as BookingRequest;
+}
+
+export async function listVisits(propertyId: string): Promise<Visit[]> {
+  const { data, error } = await supabase.from('property_visits').select('*').eq('property_id', propertyId).order('visit_at', { ascending: false });
+  if (error) throw error;
+  return data as Visit[];
+}
+export async function createVisit(payload: Omit<Visit, 'id'>) {
+  const { data, error } = await supabase.from('property_visits').insert(payload).select().single();
+  if (error) throw error;
+  return data as Visit;
+}
+export async function updateVisit(id: string, patch: Partial<Visit>) {
+  const { data, error } = await supabase.from('property_visits').update(patch).eq('id', id).select().single();
+  if (error) throw error;
+  return data as Visit;
+}
+
+export async function listCheckflows(propertyId: string): Promise<Checkflow[]> {
+  const { data, error } = await supabase.from('checkflows').select('*').eq('property_id', propertyId).order('date', { ascending: false });
+  if (error) throw error;
+  return data as Checkflow[];
+}
+export async function createCheckflow(payload: Omit<Checkflow, 'id'>) {
+  const { data, error } = await supabase.from('checkflows').insert(payload).select().single();
+  if (error) throw error;
+  return data as Checkflow;
+}
+export async function updateCheckflow(id: string, patch: Partial<Checkflow>) {
+  const { data, error } = await supabase.from('checkflows').update(patch).eq('id', id).select().single();
+  if (error) throw error;
+  return data as Checkflow;
 }

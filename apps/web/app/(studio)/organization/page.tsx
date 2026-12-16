@@ -1,11 +1,14 @@
+import type { OrgMember } from "@/lib/types";
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Mail, ShieldCheck, UserPlus, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { orgMembers as memberSeed, permissionMatrix, type OrgMember } from "@/lib/ops-demo";
+import { listOrgMembers, inviteOrgMember } from "@/lib/data";
+import { supabase } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { useProperty } from "../property-context";
 
 const roleTone: Record<OrgMember["role"], "primary" | "info" | "medium" | "grape"> = {
   Owner: "primary",
@@ -15,16 +18,36 @@ const roleTone: Record<OrgMember["role"], "primary" | "info" | "medium" | "grape
 };
 
 export default function OrganizationPage() {
-  const [members, setMembers] = useState<OrgMember[]>(memberSeed);
+  const { properties, propertyId } = useProperty();
+  const property = properties.find(p => p.id === propertyId);
+  const [members, setMembers] = useState<OrgMember[]>([]);
   const [invite, setInvite] = useState({ email: "", role: "Warden" as OrgMember["role"] });
   const [message, setMessage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  async function load() {
+    if (!property?.organization_id) { setLoading(false); return; }
+    setLoading(true);
+    try {
+      const data = await listOrgMembers(property.organization_id);
+      setMembers(data);
+    } catch (e) {
+      console.error(e);
+      setMembers([]);
+    } finally { setLoading(false); }
+  }
+  useEffect(() => { load(); }, [property?.organization_id]);
 
   function sendInvite() {
-    if (!invite.email.trim()) return;
+    if (!invite.email.trim() || !property?.organization_id) return;
     const name = invite.email.split("@")[0].replace(/[._]/g, " ");
-    setMembers((l) => [...l, { id: `m-${Date.now()}`, name: name.replace(/\b\w/g, (c) => c.toUpperCase()), email: invite.email.trim(), role: invite.role, lastActive: "Invite sent", status: "invited" }]);
-    setMessage(`Invite sent to ${invite.email.trim()} as ${invite.role}.`);
-    setInvite({ email: "", role: "Warden" });
+    inviteOrgMember(property.organization_id, invite.email.trim(), invite.role)
+      .then(() => {
+        setMembers((l) => [...l, { id: `m-${Date.now()}`, name: name.replace(/\b\w/g, (c) => c.toUpperCase()), email: invite.email.trim(), role: invite.role, last_active: "Invite sent", status: "invited" }]);
+        setMessage(`Invite sent to ${invite.email.trim()} as ${invite.role}.`);
+        setInvite({ email: "", role: "Warden" });
+      })
+      .catch((e: any) => setMessage(e.message || "Failed to send invite"));
   }
 
   function revoke(id: string) {
@@ -35,7 +58,7 @@ export default function OrganizationPage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm text-muted-foreground">Sunrise PG · Account</p>
+        <p className="text-sm text-muted-foreground">Account</p>
         <h1 className="text-2xl font-semibold tracking-tight mt-1">Organization & access</h1>
         <p className="text-sm text-muted-foreground mt-1">Invite your team and control exactly what each role can do.</p>
       </div>
@@ -48,39 +71,41 @@ export default function OrganizationPage() {
           </CardHeader>
           <CardContent className="pt-0">
             {message && <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{message}</div>}
-            <div className="overflow-auto">
-              <table className="w-full text-sm">
-                <thead className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th className="py-2 pr-3 font-medium">Member</th>
-                    <th className="py-2 pr-3 font-medium">Role</th>
-                    <th className="py-2 pr-3 font-medium">Last active</th>
-                    <th className="py-2 pr-3 font-medium">Status</th>
-                    <th className="py-2 font-medium">Access</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {members.map((m) => (
-                    <tr key={m.id} className="border-b last:border-0">
-                      <td className="py-3 pr-3">
-                        <div className="font-medium">{m.name}</div>
-                        <div className="text-xs text-muted-foreground">{m.email}</div>
-                      </td>
-                      <td className="py-3 pr-3"><Badge variant={roleTone[m.role]} size="sm">{m.role}</Badge></td>
-                      <td className="py-3 pr-3 text-muted-foreground">{m.lastActive}</td>
-                      <td className="py-3 pr-3">{m.status === "active" ? <Badge variant="low" size="sm">Active</Badge> : <Badge variant="secondary" size="sm">Invited</Badge>}</td>
-                      <td className="py-3">
-                        {m.role === "Owner" ? (
-                          <span className="text-xs text-muted-foreground">Full access</span>
-                        ) : (
-                          <button onClick={() => revoke(m.id)} className="h-8 rounded-lg border border-border px-2.5 text-xs font-medium text-muted-foreground hover:text-rose-600 inline-flex items-center gap-1"><X className="h-3 w-3" /> Remove</button>
-                        )}
-                      </td>
+            {loading ? <div className="py-8 text-center text-sm text-muted-foreground">Loading...</div> : (
+              <div className="overflow-auto">
+                <table className="w-full text-sm">
+                  <thead className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
+                    <tr>
+                      <th className="py-2 pr-3 font-medium">Member</th>
+                      <th className="py-2 pr-3 font-medium">Role</th>
+                      <th className="py-2 pr-3 font-medium">Last active</th>
+                      <th className="py-2 pr-3 font-medium">Status</th>
+                      <th className="py-2 font-medium">Access</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {members.map((m) => (
+                      <tr key={m.id} className="border-b last:border-0">
+                        <td className="py-3 pr-3">
+                          <div className="font-medium">{m.name}</div>
+                          <div className="text-xs text-muted-foreground">{m.email}</div>
+                        </td>
+                        <td className="py-3 pr-3"><Badge variant={roleTone[m.role]} size="sm">{m.role}</Badge></td>
+                        <td className="py-3 pr-3 text-muted-foreground">{m.last_active}</td>
+                        <td className="py-3 pr-3">{m.status === "active" ? <Badge variant="low" size="sm">Active</Badge> : <Badge variant="secondary" size="sm">Invited</Badge>}</td>
+                        <td className="py-3">
+                          {m.role === "Owner" ? (
+                            <span className="text-xs text-muted-foreground">Full access</span>
+                          ) : (
+                            <button onClick={() => revoke(m.id)} className="h-8 rounded-lg border border-border px-2.5 text-xs font-medium text-muted-foreground hover:text-rose-600 inline-flex items-center gap-1"><X className="h-3 w-3" /> Remove</button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -119,7 +144,15 @@ export default function OrganizationPage() {
                 </tr>
               </thead>
               <tbody>
-                {permissionMatrix.map((row) => (
+                {[
+                  { capability: "View dashboard & occupancy", owner: true, manager: true, warden: true, accountant: true },
+                  { capability: "Manage properties, rooms & beds", owner: true, manager: true, warden: false, accountant: false },
+                  { capability: "Add & edit tenants", owner: true, manager: true, warden: true, accountant: false },
+                  { capability: "Collect rent & record expenses", owner: true, manager: true, warden: false, accountant: true },
+                  { capability: "Settle deposits & refunds", owner: true, manager: false, warden: false, accountant: false },
+                  { capability: "Manage team & permissions", owner: true, manager: false, warden: false, accountant: false },
+                  { capability: "Billing & subscription", owner: true, manager: false, warden: false, accountant: false },
+                ].map((row) => (
                   <tr key={row.capability} className="border-b last:border-0">
                     <td className="py-3 pr-3">{row.capability}</td>
                     {(["owner", "manager", "warden", "accountant"] as const).map((role) => (

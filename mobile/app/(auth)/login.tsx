@@ -42,12 +42,12 @@ export default function LoginScreen() {
             <View>
               <Text style={{ fontSize: 13, fontWeight: '500', color: '#374151', marginBottom: 6 }}>Phone or email</Text>
               <TextInput value={phone} onChangeText={setPhone} autoCapitalize="none" placeholder="+91 98765 43210"
-                style={{ height: 48, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 12, paddingHorizontal: 14, backgroundColor: 'white', fontSize: 15 }} />
+                style={{ height: 48, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 12, paddingHorizontal:    14, backgroundColor: 'white', fontSize: 15 }} />
             </View>
             <View>
               <Text style={{ fontSize: 13, fontWeight: '500', color: '#374151', marginBottom: 6 }}>Password</Text>
               <TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="Password"
-                style={{ height: 48, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 12, paddingHorizontal: 14, backgroundColor: 'white', fontSize: 15 }} />
+                style={{ height: 48, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 12, paddingHorizontal:    14, backgroundColor: 'white', fontSize: 15 }} />
             </View>
             {err ? <Text style={{ color: '#DC2626', fontSize: 13 }}>{err}</Text> : null}
             <Pressable onPress={onLogin} disabled={loading} style={{ height: 48, backgroundColor: '#4F6EF7', borderRadius: 12, alignItems: 'center', justifyContent: 'center', opacity: loading ? 0.6 : 1 }}>
@@ -59,7 +59,7 @@ export default function LoginScreen() {
             <Text style={{ fontSize: 12, fontWeight: '600', color: '#3730A3', marginBottom: 8 }}>Demo accounts (tap to fill)</Text>
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               {(['owner','warden','tenant'] as const).map(r => (
-                <Pressable key={r} onPress={() => fill(r)} style={{ paddingHorizontal: 12, paddingVertical: 8, backgroundColor: 'white', borderRadius: 10, borderWidth: 1, borderColor: '#C7D2FE' }}>
+                <Pressable key={r} onPress={() => fill(r)} style={{ paddingHorizontal:    12, paddingVertical: 8, backgroundColor: 'white', borderRadius: 10, borderWidth: 1, borderColor: '#C7D2FE' }}>
                   <Text style={{ fontSize: 12, color: '#4338CA', fontWeight: '500', textTransform: 'capitalize' }}>{r}</Text>
                 </Pressable>
               ))}

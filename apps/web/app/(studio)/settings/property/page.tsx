@@ -1,20 +1,77 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Building2, Image as ImageIcon, IndianRupee, MapPin, Phone, Save } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { propertySettings, type PropertySettings } from "@/lib/ops-demo";
+import { getPropertyMeta, updateProperty } from "@/lib/data";
+import { supabase } from "@/lib/supabase/client";
 import { inr } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useProperty } from "../../property-context";
 
 export default function PropertyProfilePage() {
-  const [form, setForm] = useState<PropertySettings>(propertySettings);
+  const { propertyId, properties } = useProperty();
+  const [form, setForm] = useState<PropertySettings>({
+    id: "", name: "", city: "", address: "", description: "", houseRules: "", contactPhone: "", amenities: [], media: [], bedPricing: []
+  });
   const [message, setMessage] = useState<string | null>(null);
   const [draftAmenity, setDraftAmenity] = useState("");
+  const [saving, setSaving] = useState(false);
+  const property = properties.find(p=>p.id===propertyId);
 
-  function save() {
-    setMessage("Property profile saved. Changes are live on the public listing.");
+  async function load() {
+    if (!propertyId) return;
+    const prop = await getPropertyMeta(propertyId);
+    setForm({
+      id: prop.id,
+      name: prop.name,
+      city: prop.city,
+      address: prop.address || "",
+      description: prop.public_description || "",
+      houseRules: prop.house_rules || "",
+      contactPhone: prop.contact_phone || "",
+      amenities: prop.amenities || [],
+      media: prop.cover_image_url ? [prop.cover_image_url] : [],
+      bedPricing: []
+    });
+    // Load bed pricing from rooms
+    const { data: rooms } = await supabase.from('rooms').select('*').eq('property_id', propertyId);
+    if (rooms) {
+      setForm(prev => ({
+        ...prev,
+        bedPricing: rooms.map((r: any) => ({
+          room: r.name,
+          sharing: r.room_type || r.sharing_type,
+          rent: r.monthly_rent,
+          deposit: r.security_deposit
+        }))
+      }));
+    }
+  }
+  useEffect(() => { load(); }, [propertyId]);
+
+  async function save() {
+    if (!propertyId) return;
+    setSaving(true);
+    try {
+      await updateProperty(propertyId, {
+        name: form.name,
+        city: form.city,
+        address: form.address,
+        public_description: form.description,
+        house_rules: form.houseRules,
+        contact_phone: form.contactPhone,
+        amenities: form.amenities,
+        cover_image_url: form.media[0] || null,
+        breakfast_cutoff: form.breakfast_cutoff,
+        lunch_cutoff: form.lunch_cutoff,
+        dinner_cutoff: form.dinner_cutoff,
+      } as any);
+      setMessage("Property profile saved. Changes are live on the public listing.");
+    } catch (e: any) {
+      setMessage(e.message || "Failed to save");
+    } finally { setSaving(false); }
   }
 
   function toggleAmenity(a: string) {
@@ -29,7 +86,7 @@ export default function PropertyProfilePage() {
           <h1 className="text-2xl font-semibold tracking-tight mt-1">Property profile</h1>
           <p className="text-sm text-muted-foreground mt-1">What tenants see on PGPilot Discover. Keep photos, rules and pricing current.</p>
         </div>
-        <button onClick={save} className="h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground inline-flex items-center gap-2"><Save className="h-4 w-4" /> Save changes</button>
+        <button onClick={save} disabled={saving} className="h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground inline-flex items-center gap-2"><Save className="h-4 w-4" /> {saving ? "Saving..." : "Save changes"}</button>
       </div>
 
       {message && <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
@@ -49,7 +106,7 @@ export default function PropertyProfilePage() {
           </Card>
 
           <Card>
-            <CardHeader className="pb-3"><CardTitle className="text-base inline-flex items-center gap-2"><ImageIcon className="h-4 w-4 text-primary" /> Photos</CardTitle></CardHeader>
+            <CardHeader className="pb-3"><CardTitle className="text-base inline-flex items-center gap-2"><ImageIcon className="h-4 w-4 textprimary" /> Photos</CardTitle></CardHeader>
             <CardContent className="pt-0">
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                 {form.media.map((src, i) => (
@@ -115,7 +172,7 @@ export default function PropertyProfilePage() {
                 {form.amenities.length > 5 && <Badge variant="secondary" size="sm">+{form.amenities.length - 5}</Badge>}
               </div>
               <p className="pt-2 text-xs leading-relaxed text-muted-foreground">{form.description}</p>
-              <div className="rounded-lg bg-secondary/60 px-3 py-2 text-xs text-muted-foreground">Starting at {inr(Math.min(...form.bedPricing.map((b) => b.rent)))}/mo</div>
+              <div className="rounded-lg bg-secondary/60 px-3 py-2 text-xs text-muted-foreground">Starting at {inr(Math.min(...form.bedPricing.map((b) => b.rent))) || 0}/mo</div>
             </CardContent>
           </Card>
         </div>
@@ -127,3 +184,19 @@ export default function PropertyProfilePage() {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="block"><span className="mb-1.5 block text-xs text-muted-foreground">{label}</span>{children}</label>;
 }
+
+type PropertySettings = {
+  id: string;
+  name: string;
+  city: string;
+  address: string;
+  description: string;
+  houseRules: string;
+  contactPhone: string;
+  amenities: string[];
+  media: string[];
+  bedPricing: { room: string; sharing: string; rent: number; deposit: number }[];
+  breakfast_cutoff?: string;
+  lunch_cutoff?: string;
+  dinner_cutoff?: string;
+};

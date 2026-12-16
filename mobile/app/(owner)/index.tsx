@@ -68,7 +68,7 @@ export default function OwnerHome() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }} edges={['left','right']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
       <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />} contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <View>
@@ -81,7 +81,7 @@ export default function OwnerHome() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {properties.map(p => (
-              <Pressable key={p.id} onPress={() => setPropertyId(p.id)} style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: p.id === propertyId ? '#4F6EF7' : 'white', borderWidth: 1, borderColor: p.id === propertyId ? '#4F6EF7' : '#E5E7EB' }}>
+              <Pressable key={p.id} onPress={() => setPropertyId(p.id)} style={{ paddingHorizontal:    14, paddingVertical: 10, borderRadius: 12, backgroundColor: p.id === propertyId ? '#4F6EF7' : 'white', borderWidth: 1, borderColor: p.id === propertyId ? '#4F6EF7' : '#E5E7EB' }}>
                 <Text style={{ color: p.id === propertyId ? 'white' : '#374151', fontSize: 13, fontWeight: '500' }}>{p.name.replace(' PG','')}</Text>
               </Pressable>
             ))}

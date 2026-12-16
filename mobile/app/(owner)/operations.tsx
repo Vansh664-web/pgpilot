@@ -77,7 +77,7 @@ export default function Operations() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }} edges={['left','right']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
       <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}>
         <View>
           <Text style={{ fontSize: 22, fontWeight: '700', color: '#111827' }}>Operations</Text>
@@ -90,7 +90,7 @@ export default function Operations() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {rooms.map(r => (
-                <Pressable key={r.id} onPress={() => setRoomId(r.id)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: roomId === r.id ? '#4F6EF7' : '#F3F4F6' }}>
+                <Pressable key={r.id} onPress={() => setRoomId(r.id)} style={{ paddingHorizontal:    12, paddingVertical: 8, borderRadius: 10, backgroundColor: roomId === r.id ? '#4F6EF7' : '#F3F4F6' }}>
                   <Text style={{ color: roomId === r.id ? 'white' : '#374151', fontSize: 12, fontWeight: '500' }}>{r.name}</Text>
                 </Pressable>
               ))}
@@ -129,8 +129,8 @@ export default function Operations() {
                 <Text style={{ fontSize: 12, color: '#6B7280' }}>{e.phone}</Text>
               </View>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Pressable onPress={() => Linking.openURL(`tel:${e.phone}`)} style={{ paddingHorizontal: 10, paddingVertical: 6, backgroundColor: '#F3F4F6', borderRadius: 8 }}><Text style={{ fontSize: 12 }}>Call</Text></Pressable>
-                <Pressable onPress={() => Linking.openURL(`https://wa.me/${e.phone.replace(/[^\d]/g,'')}`)} style={{ paddingHorizontal: 10, paddingVertical: 6, backgroundColor: '#ECFDF5', borderRadius: 8 }}><Text style={{ fontSize: 12, color: '#047857' }}>WhatsApp</Text></Pressable>
+                <Pressable onPress={() => Linking.openURL(`tel:${e.phone}`)} style={{ paddingHorizontal:    10, paddingVertical: 6, backgroundColor: '#F3F4F6', borderRadius: 8 }}><Text style={{ fontSize: 12 }}>Call</Text></Pressable>
+                <Pressable onPress={() => Linking.openURL(`https://wa.me/${e.phone.replace(/[^\d]/g,'')}`)} style={{ paddingHorizontal:    10, paddingVertical: 6, backgroundColor: '#ECFDF5', borderRadius: 8 }}><Text style={{ fontSize: 12, color: '#047857' }}>WhatsApp</Text></Pressable>
               </View>
             </View>
           ))}
@@ -144,7 +144,7 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
   return (
     <View style={{ flex: 1 }}>
       <Text style={{ fontSize: 11, color: '#6B7280', marginBottom: 4 }}>{label}</Text>
-      <TextInput value={value} onChangeText={onChange} keyboardType="numeric" style={{ height: 42, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal: 10, backgroundColor: '#FAFAFA' }} />
+      <TextInput value={value} onChangeText={onChange} keyboardType="numeric" style={{ height: 42, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal:    10, backgroundColor: '#FAFAFA' }} />
     </View>
   );
 }
