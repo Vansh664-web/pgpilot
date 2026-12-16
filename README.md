@@ -2,7 +2,7 @@
 
 **India-first SaaS for Paying Guest (PG) owners, wardens and tenants.** PGPilot replaces WhatsApp groups, paper registers and spreadsheets with one operations platform: a premium owner studio, a self-serve tenant portal, an AI business assistant, a booking/payments engine, and an Expo mobile app — backed by PostgreSQL with row-level security.
 
-> Live web app: **https://pgpilot.vercel.app** · GitHub: **https://github.com/Vansh664-web/pgpilot**
+> Live web app: **https://pgpilot-indol.vercel.app** · GitHub: **https://github.com/Vansh664-web/pgpilot**
 
 ---
 
