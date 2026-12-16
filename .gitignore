@@ -38,3 +38,5 @@ next-env.d.ts
 *.swo
 .claude/
 .pgpilot/
+.vercel
+.env*
