@@ -9,7 +9,7 @@ export default function PortalDocumentsPage() {
   const [property, setProperty] = useState<Property | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
 
-  useEffect(() => { const id = localStorage.getItem("pgpilot-tenant-id"); if (id) getTenantPortalData(id).then(d=>{ setTenant(d.tenant); setProperty(d.property); setPayments(d.payments); }); }, []);
+  useEffect(() => { getTenantPortalData().then(d=>{ setTenant(d.tenant); setProperty(d.property); setPayments(d.payments); }).catch(()=>{}); }, []);
 
   function receipt(p: Payment) {
     if (!tenant) return;

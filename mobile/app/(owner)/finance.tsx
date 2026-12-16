@@ -36,6 +36,7 @@ export default function FinanceScreen() {
   const net = collected - expenseTotal;
 
   async function markPaid(t: Tenant) {
+    if (!profile?.property_id) return;
     setSaving(t.id);
     try {
       const existing = monthPayments.find(p => p.tenant_id === t.id);
@@ -43,7 +44,7 @@ export default function FinanceScreen() {
       const { error } = await supabase.from('payments').upsert({
         tenant_id: t.id, property_id: profile.property_id, month,
         amount_due: amount, amount_paid: amount, status: 'paid', mode: 'cash',
-        paid_on: new Date().toISOString().slice(0,10),
+        paid_at: new Date().toISOString(),
         electricity_amount: Number(existing?.electricity_amount ?? 0),
         notes: existing?.notes || 'Rent payment'
       }, { onConflict: 'tenant_id,month' });

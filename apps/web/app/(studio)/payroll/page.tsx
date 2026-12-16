@@ -33,11 +33,13 @@ export default function PayrollPage() {
     ]);
     setStaff(s.filter(m => m.role !== 'owner').map(m => ({ id: m.id, name: m.name, role: m.role })));
     setVendors(v);
-    // Load salaries for current month for all staff
+    // Load salaries for staff
+    const all: {id:string; staff_id:string; month:string; amount:number; status:"paid"|"pending"; created_at:string}[] = [];
     for (const m of s.filter(m => m.role !== 'owner')) {
       const sal = await listSalaries(m.id);
-      setSalaries(prev => [...prev.filter(x => x.staff_id !== m.id), ...sal]);
+      all.push(...sal as any[]);
     }
+    setSalaries(all);
   }
   useEffect(() => { load(); }, [propertyId]);
 
@@ -53,10 +55,10 @@ export default function PayrollPage() {
   const vendorCats = Array.from(new Set(vendors.map((v) => v.category))).length;
 
   async function addSalary() {
-    if (!salaryForm.staff_id || !salaryForm.amount) return;
+    if (!salaryForm.staff_id || !salaryForm.amount || !orgId) return;
     setSaving("salary");
     try {
-      await createSalary({ staff_id: salaryForm.staff_id, month: salaryForm.month, amount: salaryForm.amount, status: salaryForm.status });
+      await createSalary({ organization_id: orgId, staff_id: salaryForm.staff_id, month: salaryForm.month, amount: salaryForm.amount, status: salaryForm.status });
       setMessage("Salary record added.");
       setSalaryForm({ staff_id: "", month: "2026-12", amount: 0, status: "pending" });
       await load();

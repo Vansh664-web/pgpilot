@@ -13,7 +13,8 @@ import { useProperty } from "../property-context";
 type Tab = "all" | "published" | "draft";
 
 export default function AnnouncementsPage() {
-  const { propertyId, role } = useProperty();
+  const { propertyId, role, properties } = useProperty();
+  const property = properties.find((p) => p.id === propertyId);
   const [list, setList] = useState<Announcement[]>([]);
   const [tab, setTab] = useState<Tab>("all");
   const [form, setForm] = useState({ title: "", body: "", audience: "All tenants" as Announcement["audience"], pinned: false });
@@ -36,7 +37,7 @@ export default function AnnouncementsPage() {
     if (!form.title.trim() || !form.body.trim() || !propertyId) return;
     setSaving(true);
     try {
-      await createAnnouncement({ property_id: propertyId, title: form.title.trim(), body: form.body.trim(), audience: form.audience, pinned: form.pinned, created_by: null, status: "published" });
+      await createAnnouncement({ property_id: propertyId, organization_id: property?.organization_id || null, title: form.title.trim(), body: form.body.trim(), audience: form.audience, pinned: form.pinned, created_by: null, status: "published" });
       setMessage("Announcement published.");
       setForm({ title: "", body: "", audience: "All tenants", pinned: false });
       await load();
@@ -48,7 +49,7 @@ export default function AnnouncementsPage() {
     if (!form.title.trim() || !form.body.trim() || !propertyId) return;
     setSaving(true);
     try {
-      await createAnnouncement({ property_id: propertyId, title: form.title.trim(), body: form.body.trim(), audience: form.audience, pinned: form.pinned, created_by: null, status: "draft" });
+      await createAnnouncement({ property_id: propertyId, organization_id: property?.organization_id || null, title: form.title.trim(), body: form.body.trim(), audience: form.audience, pinned: form.pinned, created_by: null, status: "draft" });
       setMessage("Draft saved.");
       setForm({ title: "", body: "", audience: "All tenants", pinned: false });
       await load();

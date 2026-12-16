@@ -41,15 +41,14 @@ export default function TenantsScreen() {
 
   const filtered = tenants.filter(t => (filter==='all' || t.status===filter) && (t.full_name.toLowerCase().includes(q.toLowerCase()) || (t.phone||'').includes(q)));
 
-  const settlePayment = filtered.find(t => t.id === settleFor?.id);
-  const unpaidRent = settleFor ? Math.max(Number(settlePayment?.amount_due ?? settleFor.monthly_rent) - Number(settlePayment?.amount_paid ?? 0) - Number(settlePayment?.electricity_amount ?? 0), 0) : 0;
+  const unpaidRent = settleFor ? Math.max(Number(settleFor.monthly_rent || 0), 0) : 0;
   const deposit = settleFor ? Number(settleFor.security_deposit || 0) : 0;
   const damageAmt = Math.max(Number(damage || 0), 0);
   const refund = Math.max(deposit - unpaidRent - damageAmt, 0);
   const shortNotice = settleFor ? (() => { if (!settleFor.notice_date) return true; const notice = new Date(settleFor.notice_date); const out = new Date(moveOutDate); const diff = (out.getTime() - notice.getTime()) / (1000*60*60*24); return diff < 30; })() : false;
 
   async function confirmMoveOut() {
-    if (!settleFor) return;
+    if (!settleFor || !profile?.property_id) return;
     setSaving(true); setMsg(null);
     try {
       const { error } = await supabase.from('deposit_settlements').insert({

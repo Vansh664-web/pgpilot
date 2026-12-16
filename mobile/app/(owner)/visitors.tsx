@@ -4,14 +4,15 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { shortDate } from '../../lib/format';
 
-type Visitor = { id: string; property_id: string; name: string; phone: string | null; created_at: string };
+type Visitor = { id: string; property_id: string; name: string; phone: string | null; created_at: string; status?: string | null };
 type VisitorLog = { id: string; property_id: string; visitor_id: string; entered_at: string; exited_at: string | null; purpose: string | null; visitor?: Visitor };
+type Filter = 'all' | 'inside' | 'pending' | 'exited';
 
 export default function VisitorsScreen() {
   const { profile } = useAuth();
   const [visitors, setVisitors] = useState<Visitor[]>([]);
   const [logs, setLogs] = useState<VisitorLog[]>([]);
-  const [filter, setFilter] = useState<'all'|'inside'|'pending'|'exited'>('all');
+  const [filter, setFilter] = useState<Filter>('all');
   const [form, setForm] = useState({ name: '', phone: '', tenant: '', room: '', purpose: 'Family visit' });
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -53,6 +54,7 @@ export default function VisitorsScreen() {
   }
 
   async function approve(visitorId: string) {
+    if (!profile?.property_id) return;
     try {
       const now = new Date().toISOString();
       await supabase.from('visitor_logs').insert({ property_id: profile.property_id, visitor_id: visitorId, entered_at: now, purpose: "Approved entry", exited_at: null });
@@ -69,7 +71,7 @@ export default function VisitorsScreen() {
     } catch (e: any) { setMessage(e.message || "Failed to check out"); }
   }
 
-  const filters = [
+  const filters: { id: Filter; label: string; count: number }[] = [
     { id: 'all', label: 'All', count: logs.length },
     { id: 'inside', label: 'Inside', count: inside },
     { id: 'pending', label: 'Awaiting approval', count: pending },
@@ -93,9 +95,9 @@ export default function VisitorsScreen() {
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {filters.map(f => (
-            <Pressable key={f.id} onPress={() => setFilter(f.id)} style={{ paddingHorizontal:    12, paddingVertical: 8, borderRadius: 10, backgroundColor: filter===f.id ? '#4F6EF7' : 'white', borderWidth: 1, borderColor: filter===f.id ? '#4F6EF7' : '#E5E7EB', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Pressable key={f.id} onPress={() => setFilter(f.id)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: filter===f.id ? '#4F6EF7' : 'white', borderWidth: 1, borderColor: filter===f.id ? '#4F6EF7' : '#E5E7EB', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Text style={{ color: filter===f.id ? 'white' : '#374151', fontSize: 11, fontWeight: '500' }}>{f.label}</Text>
-              <Text style={{ color: filter===f.id ? 'white' : '#6B7280', fontSize: 11, fontWeight: '600', backgroundColor: filter===f.id ? 'rgba(255,255,255,0.2)' : '#F3F4F6', paddingHorizontal:    6, paddingVertical: 1, borderRadius: 999 }}>{f.count}</Text>
+              <Text style={{ color: filter===f.id ? 'white' : '#6B7280', fontSize: 11, fontWeight: '600', backgroundColor: filter===f.id ? 'rgba(255,255,255,0.2)' : '#F3F4F6', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999 }}>{f.count}</Text>
             </Pressable>
           ))}
         </View>
@@ -127,13 +129,13 @@ export default function VisitorsScreen() {
         <View style={{ backgroundColor: 'white', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E5E7EB', marginTop: 16, gap: 12 }}>
           <Text style={{ fontSize: 16, fontWeight: '600', color: '#111827' }}>Log a visitor</Text>
           <View style={{ gap: 10 }}>
-            <View><Text style={{ fontSize: 12, fontWeight: '500', color: '#374151', marginBottom: 4 }}>Visitor name</Text><TextInput value={form.name} onChangeText={e => setForm({...form, name: e})} placeholder="Full name" style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal:    12, backgroundColor: '#F9FAFB', fontSize: 14 }} /></View>
-            <View><Text style={{ fontSize: 12, fontWeight: '500', color: '#374151', marginBottom: 4 }}>Phone</Text><TextInput value={form.phone} onChangeText={e => setForm({...form, phone: e})} placeholder="+91" style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal:    12, backgroundColor: '#F9FAFB', fontSize: 14 }} /></View>
+            <View><Text style={{ fontSize: 12, fontWeight: '500', color: '#374151', marginBottom: 4 }}>Visitor name</Text><TextInput value={form.name} onChangeText={e => setForm({...form, name: e})} placeholder="Full name" style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal: 12, backgroundColor: '#F9FAFB', fontSize: 14 }} /></View>
+            <View><Text style={{ fontSize: 12, fontWeight: '500', color: '#374151', marginBottom: 4 }}>Phone</Text><TextInput value={form.phone} onChangeText={e => setForm({...form, phone: e})} placeholder="+91" style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal: 12, backgroundColor: '#F9FAFB', fontSize: 14 }} /></View>
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <View style={{ flex: 1 }}><Text style={{ fontSize: 12, fontWeight: '500', color: '#374151', marginBottom: 4 }}>Visiting tenant</Text><TextInput value={form.tenant} onChangeText={e => setForm({...form, tenant: e})} placeholder="Tenant name" style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal:    12, backgroundColor: '#F9FAFB', fontSize: 14 }} /></View>
-              <View style={{ flex: 1 }}><Text style={{ fontSize: 12, fontWeight: '500', color: '#374151', marginBottom: 4 }}>Room</Text><TextInput value={form.room} onChangeText={e => setForm({...form, room: e})} placeholder="101" style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal:    12, backgroundColor: '#F9FAFB', fontSize: 14 }} /></View>
+              <View style={{ flex: 1 }}><Text style={{ fontSize: 12, fontWeight: '500', color: '#374151', marginBottom: 4 }}>Visiting tenant</Text><TextInput value={form.tenant} onChangeText={e => setForm({...form, tenant: e})} placeholder="Tenant name" style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal: 12, backgroundColor: '#F9FAFB', fontSize: 14 }} /></View>
+              <View style={{ flex: 1 }}><Text style={{ fontSize: 12, fontWeight: '500', color: '#374151', marginBottom: 4 }}>Room</Text><TextInput value={form.room} onChangeText={e => setForm({...form, room: e})} placeholder="101" style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal: 12, backgroundColor: '#F9FAFB', fontSize: 14 }} /></View>
             </View>
-            <View><Text style={{ fontSize: 12, fontWeight: '500', color: '#374151', marginBottom: 4 }}>Purpose</Text><select value={form.purpose} onChange={e => setForm({...form, purpose: e.target.value})} style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal:    12, backgroundColor: '#F9FAFB', fontSize: 14 }}><option>Family visit</option><option>Friend</option><option>Delivery</option><option>Medical visit</option><option>Other</option></select></View>
+            <View><Text style={{ fontSize: 12, fontWeight: '500', color: '#374151', marginBottom: 4 }}>Purpose</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{['Family visit','Friend','Delivery','Medical visit','Other'].map(p => (<Pressable key={p} onPress={() => setForm({...form, purpose: p})} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: form.purpose===p ? '#4F6EF7' : '#D1D5DB', backgroundColor: form.purpose===p ? '#EEF2FF' : '#F9FAFB' }}><Text style={{ fontSize: 12, color: form.purpose===p ? '#3730A3' : '#374151' }}>{p}</Text></Pressable>))}</View></View>
           </View>
           <Pressable onPress={addVisitor} disabled={!form.name.trim()} style={{ height: 48, backgroundColor: '#4F6EF7', borderRadius: 12, alignItems: 'center', justifyContent: 'center', opacity: form.name.trim() ? 1 : 0.5 }}><Text style={{ color: 'white', fontWeight: '600', fontSize: 14 }}>Log visitor</Text></Pressable>
         </View>

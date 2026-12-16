@@ -3,9 +3,9 @@ import type { BookingRequest, Visit, Checkflow } from "./types";
 import type { Property, Floor, Room, Bed, Tenant, Payment, Expense, Ticket, MeterReading, DepositSettlement, StaffMember } from './types';
 
 export async function listProperties(): Promise<Property[]> {
-  const { data, error } = await supabase.from('properties').select('*').order('created_at');
+  const { data, error } = await supabase.rpc('my_properties');
   if (error) throw error;
-  return data as Property[];
+  return (data || []) as Property[];
 }
 
 export async function getDashboardData(propertyId: string) {
@@ -184,35 +184,33 @@ export async function getPropertyMeta(propertyId: string) {
 import type { TenantAccount, PaymentProof, MealPreference, Enquiry, TenantNotice } from './types';
 
 export async function tenantLogin(phone: string, pin: string) {
-  const { data, error } = await supabase.from('tenant_accounts').select('*').eq('phone', phone).eq('pin', pin).maybeSingle();
-  if (error) throw error;
-  return data as TenantAccount | null;
+  const res = await fetch('/api/portal/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ phone, pin }),
+  });
+  if (res.status === 401) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Login failed');
+  return data as TenantAccount;
 }
-export async function getTenantPortalData(tenantId: string) {
-  const { data: tenant, error: tErr } = await supabase.from('tenants').select('*').eq('id', tenantId).single();
-  if (tErr) throw tErr;
-  const { data: payments, error: pErr } = await supabase.from('payments').select('*').eq('tenant_id', tenantId).order('month', { ascending: false });
-  if (pErr) throw pErr;
-  const { data: proofs, error: prErr } = await supabase.from('payment_proofs').select('*').eq('tenant_id', tenantId).order('created_at', { ascending: false });
-  if (prErr) throw prErr;
-  const { data: tickets, error: tkErr } = await supabase.from('maintenance_tickets').select('*').eq('tenant_id', tenantId).order('created_at', { ascending: false });
-  if (tkErr) throw tkErr;
-  const { data: notices, error: nErr } = await supabase.from('tenant_notices').select('*').eq('tenant_id', tenantId).order('created_at', { ascending: false });
-  if (nErr) throw nErr;
-  const t = tenant as Tenant;
-  const { data: property } = await supabase.from('properties').select('*').eq('id', t.property_id).single();
-  let room = null, bed = null;
-  if (t.bed_id) {
-    const { data: bedData } = await supabase.from('beds').select('*').eq('id', t.bed_id).maybeSingle();
-    bed = bedData;
-    if (bedData?.room_id) { const { data: roomData } = await supabase.from('rooms').select('*').eq('id', bedData.room_id).maybeSingle(); room = roomData; }
+export async function getTenantPortalData(_tenantId?: string) {
+  const res = await fetch('/api/portal/data', { cache: 'no-store' });
+  if (!res.ok) {
+    if (res.status === 401) throw new Error('Not signed in');
+    throw new Error('Failed to load portal data');
   }
-  return { tenant: t, property: property as Property, room, bed, payments: payments as Payment[], proofs: proofs as PaymentProof[], tickets: tickets as Ticket[], notices: notices as TenantNotice[] };
+  return res.json();
 }
 export async function createPaymentProof(payload: Omit<PaymentProof,'id'|'created_at'|'status'> & { status?: 'pending'|'approved'|'rejected' }) {
-  const { data, error } = await supabase.from('payment_proofs').insert({ ...payload, status: payload.status || 'pending' }).select().single();
-  if (error) throw error;
-  return data as PaymentProof;
+  const res = await fetch('/api/portal/proofs', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not submit payment proof');
+  return data.proof as PaymentProof;
 }
 export async function listPaymentProofs(propertyId: string) {
   const { data, error } = await supabase.from('payment_proofs').select('*').eq('property_id', propertyId).order('created_at', { ascending: false });
@@ -224,10 +222,28 @@ export async function updatePaymentProof(id: string, patch: Partial<PaymentProof
   if (error) throw error;
   return data as PaymentProof;
 }
-export async function createTenantNotice(payload: Omit<TenantNotice,'id'|'created_at'|'status'>) {
-  const { data, error } = await supabase.from('tenant_notices').insert({ ...payload, status: 'pending' }).select().single();
-  if (error) throw error;
-  return data as TenantNotice;
+export async function createTenantNotice(payload: Pick<TenantNotice, 'preferred_move_out_date' | 'message'> | Omit<TenantNotice,'id'|'created_at'|'status'>) {
+  const res = await fetch('/api/portal/notices', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      preferred_move_out_date: payload.preferred_move_out_date,
+      message: payload.message,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not submit notice');
+  return data.notice as TenantNotice;
+}
+export async function submitPortalComplaint(payload: { title: string; category: string; notes?: string | null }) {
+  const res = await fetch('/api/portal/complaints', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not submit complaint');
+  return data.ticket as Ticket;
 }
 export async function listTenantNotices(propertyId: string) {
   const { data, error } = await supabase.from('tenant_notices').select('*').eq('property_id', propertyId).order('created_at', { ascending: false });
@@ -244,10 +260,15 @@ export async function getMealPreferences(propertyId: string, date: string) {
   if (error) throw error;
   return data as MealPreference[];
 }
-export async function upsertMealPreference(payload: { property_id: string; tenant_id: string; date: string; breakfast: boolean; lunch: boolean; dinner: boolean }) {
-  const { data, error } = await supabase.from('meal_preferences').upsert({ ...payload, updated_at: new Date().toISOString() }, { onConflict: 'tenant_id,date' }).select().single();
-  if (error) throw error;
-  return data as MealPreference;
+export async function upsertMealPreference(payload: { property_id?: string; tenant_id?: string; date: string; breakfast: boolean; lunch: boolean; dinner: boolean }) {
+  const res = await fetch('/api/portal/meal', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ date: payload.date, breakfast: payload.breakfast, lunch: payload.lunch, dinner: payload.dinner }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not update meal preference');
+  return data.meal as MealPreference;
 }
 
 export async function listEnquiries(propertyId: string) {
@@ -256,9 +277,14 @@ export async function listEnquiries(propertyId: string) {
   return data as Enquiry[];
 }
 export async function createEnquiry(payload: Omit<Enquiry,'id'|'created_at'|'status'>) {
-  const { data, error } = await supabase.from('enquiries').insert({ ...payload, status: 'new' }).select().single();
-  if (error) throw error;
-  return data as Enquiry;
+  const res = await fetch('/api/public/enquiry', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not send enquiry');
+  return data as { id: string };
 }
 export async function updateEnquiry(id: string, patch: Partial<Enquiry>) {
   const { error } = await supabase.from('enquiries').update(patch).eq('id', id);
@@ -266,14 +292,20 @@ export async function updateEnquiry(id: string, patch: Partial<Enquiry>) {
 }
 
 export async function getPropertyBySlug(slug: string) {
-  const { data, error } = await supabase.from('properties').select('*').eq('slug', slug).single();
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(slug);
+  const columns = 'id, name, city, address, slug, public_description, description, cover_image_url, amenities, house_rules, maps_url, contact_phone, published, is_verified';
+  const query = isUuid
+    ? supabase.from('properties').select(columns).eq('id', slug)
+    : supabase.from('properties').select(columns).eq('slug', slug);
+  const { data, error } = await query.eq('published', true).maybeSingle();
   if (error) throw error;
-  return data as Property;
+  if (!data) throw new Error('Property not found');
+  return data as unknown as Property;
 }
 export async function getPublicPropertyData(propertyId: string) {
   const [roomsR, bedsR] = await Promise.all([
-    supabase.from('rooms').select('*').eq('property_id', propertyId),
-    supabase.from('beds').select('*').eq('property_id', propertyId),
+    supabase.from('rooms').select('id, property_id, name, room_type, monthly_rent, security_deposit').eq('property_id', propertyId),
+    supabase.from('beds').select('id, property_id, room_id, label, status, monthly_rent, security_deposit').eq('property_id', propertyId),
   ]);
   if (roomsR.error) throw roomsR.error;
   if (bedsR.error) throw bedsR.error;
@@ -288,7 +320,7 @@ export async function listVisitors(propertyId: string): Promise<Visitor[]> {
   if (error) throw error;
   return data as Visitor[];
 }
-export async function createVisitor(payload: Omit<Visitor, 'id' | 'created_at'>) {
+export async function createVisitor(payload: Omit<Visitor, 'id' | 'created_at'> & { organization_id?: string | null }) {
   const { data, error } = await supabase.from('visitors').insert(payload).select().single();
   if (error) throw error;
   return data as Visitor;
@@ -298,7 +330,7 @@ export async function listVisitorLogs(propertyId: string): Promise<VisitorLog[]>
   if (error) throw error;
   return data as VisitorLog[];
 }
-export async function createVisitorLog(payload: Omit<VisitorLog, 'id'>) {
+export async function createVisitorLog(payload: Omit<VisitorLog, 'id'> & { organization_id?: string | null }) {
   const { data, error } = await supabase.from('visitor_logs').insert(payload).select().single();
   if (error) throw error;
   return data as VisitorLog;
@@ -315,7 +347,7 @@ export async function listTasks(propertyId: string): Promise<Task[]> {
   if (error) throw error;
   return data as Task[];
 }
-export async function createTask(payload: Omit<Task, 'id' | 'created_at'>) {
+export async function createTask(payload: Omit<Task, 'id' | 'created_at'> & { organization_id?: string | null }) {
   const { data, error } = await supabase.from('tasks').insert(payload).select().single();
   if (error) throw error;
   return data as Task;
@@ -339,7 +371,7 @@ export async function listAttendance(staffId: string, month?: string): Promise<A
   if (error) throw error;
   return data as Attendance[];
 }
-export async function upsertAttendance(payload: Omit<Attendance, 'id' | 'created_at'>) {
+export async function upsertAttendance(payload: Omit<Attendance, 'id' | 'created_at'> & { organization_id?: string | null }) {
   const { data, error } = await supabase.from('attendance').upsert(payload, { onConflict: 'staff_id,day' }).select().single();
   if (error) throw error;
   return data as Attendance;
@@ -351,7 +383,7 @@ export async function listAnnouncements(propertyId: string): Promise<Announcemen
   if (error) throw error;
   return data as Announcement[];
 }
-export async function createAnnouncement(payload: Omit<Announcement, 'id' | 'created_at'>) {
+export async function createAnnouncement(payload: Omit<Announcement, 'id' | 'created_at'> & { organization_id?: string | null }) {
   const { data, error } = await supabase.from('announcements').insert(payload).select().single();
   if (error) throw error;
   return data as Announcement;
@@ -368,7 +400,7 @@ export async function listSalaries(staffId: string): Promise<Salary[]> {
   if (error) throw error;
   return data as Salary[];
 }
-export async function createSalary(payload: Omit<Salary, 'id' | 'created_at'>) {
+export async function createSalary(payload: Omit<Salary, 'id' | 'created_at'> & { organization_id?: string | null }) {
   const { data, error } = await supabase.from('salaries').insert(payload).select().single();
   if (error) throw error;
   return data as Salary;
@@ -381,6 +413,7 @@ export async function updateSalary(id: string, patch: Partial<Salary>) {
 
 // Vendors
 export async function listVendors(orgId: string): Promise<Vendor[]> {
+  if (!orgId) return [];
   const { data, error } = await supabase.from('vendors').select('*').eq('organization_id', orgId).order('created_at', { ascending: false });
   if (error) throw error;
   return data as Vendor[];
@@ -398,23 +431,34 @@ export async function updateVendor(id: string, patch: Partial<Vendor>) {
 
 // Org Members (using profiles + organization_members)
 export async function listOrgMembers(orgId: string): Promise<OrgMember[]> {
-  const { data, error } = await supabase
-    .from('organization_members')
-    .select('*, profiles!inner(name, email)')
-    .eq('organization_id', orgId);
+  const { data, error } = await supabase.rpc('list_org_members', { org: orgId });
   if (error) throw error;
+  const roleMap: Record<string, OrgMember['role']> = {
+    owner: 'Owner', super_admin: 'Owner', property_manager: 'Manager',
+    accountant: 'Accountant', receptionist: 'Warden', maintenance_staff: 'Warden',
+  };
   return (data || []).map((m: any) => ({
     id: m.id,
-    name: m.profiles?.name || '',
-    email: m.profiles?.email || '',
-    role: m.role,
-    last_active: m.updated_at || m.created_at,
-    status: 'active' as const,
+    name: m.full_name || m.email || 'Team member',
+    email: m.email || '',
+    role: roleMap[m.role] || 'Manager',
+    last_active: m.created_at,
+    status: m.status === 'active' ? 'active' : 'invited',
   })) as OrgMember[];
 }
 export async function inviteOrgMember(orgId: string, email: string, role: OrgMember['role']) {
-  // This would typically send an invite email and create a pending member
-  // For now, we'll just return a mock response
+  const roleMap: Record<OrgMember['role'], string> = {
+    Owner: 'owner', Manager: 'property_manager', Warden: 'receptionist', Accountant: 'accountant',
+  };
+  const token = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const { error } = await supabase.from('invitations').insert({
+    organization_id: orgId,
+    email: email.trim().toLowerCase(),
+    role: roleMap[role] || 'property_manager',
+    token,
+    expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+  });
+  if (error) throw error;
   return { success: true };
 }
 

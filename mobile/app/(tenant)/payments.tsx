@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, Pressable, RefreshControl, SafeAreaView, Alert, Linking } from 'react-native';
+import { View, Text, ScrollView, Pressable, RefreshControl, SafeAreaView, Alert, Linking, TextInput, Image } from 'react-native';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { inr } from '../../lib/format';
@@ -75,7 +75,7 @@ export default function TenantPayments() {
         <View style={{ backgroundColor: 'white', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E5E7EB' }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text style={{ fontSize: 15, fontWeight: '600', color: '#111827' }}>Current month due</Text>
-            <View style={{ paddingHorizontal:    8, paddingVertical: 2, borderRadius: 999, backgroundColor: dueAmount <= 0 ? '#ECFDF5' : '#FFFBEB' }}>
+            <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: dueAmount <= 0 ? '#ECFDF5' : '#FFFBEB' }}>
               <Text style={{ fontSize: 11, fontWeight: '600', color: dueAmount <= 0 ? '#047857' : '#B45309' }}>{dueAmount <= 0 ? 'Paid' : 'Pending'}</Text>
             </View>
           </View>
@@ -92,9 +92,9 @@ export default function TenantPayments() {
         <View style={{ backgroundColor: 'white', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E5E7EB' }}>
           <Text style={{ fontSize: 15, fontWeight: '600', color: '#111827', marginBottom: 12 }}>Upload payment screenshot</Text>
           <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 12 }}>After paying, submit UTR/screenshot so the owner can verify.</Text>
-          <TextInput value={utr} onChangeText={setUtr} placeholder="UTR / transaction ID (optional)" style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal:    12, backgroundColor: '#F9FAFB', fontSize: 14, marginBottom: 8 }} />
-          <TextInput value={amount} onChangeText={setAmount} placeholder="Amount paid" keyboardType="numeric" style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal:    12, backgroundColor: '#F9FAFB', fontSize: 14, marginBottom: 8 }} />
-          <Pressable onPress={pickImage} style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal:    12, backgroundColor: '#F9FAFB', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+          <TextInput value={utr} onChangeText={setUtr} placeholder="UTR / transaction ID (optional)" style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal: 12, backgroundColor: '#F9FAFB', fontSize: 14, marginBottom: 8 }} />
+          <TextInput value={amount} onChangeText={setAmount} placeholder="Amount paid" keyboardType="numeric" style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal: 12, backgroundColor: '#F9FAFB', fontSize: 14, marginBottom: 8 }} />
+          <Pressable onPress={pickImage} style={{ height: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, paddingHorizontal: 12, backgroundColor: '#F9FAFB', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
             <Text style={{ color: '#6B7280', fontSize: 14 }}>{fileData ? 'Screenshot selected ✓' : 'Choose screenshot from gallery'}</Text>
           </Pressable>
           {fileData && <Image source={{ uri: fileData }} style={{ width: '100%', height: 160, borderRadius: 10, marginBottom: 8 }} />}
@@ -110,7 +110,7 @@ export default function TenantPayments() {
             <View key={p.id} style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text style={{ fontSize: 14, fontWeight: '600', color: '#111827' }}>{p.month.slice(0,7)}</Text>
-                <View style={{ paddingHorizontal:    8, paddingVertical: 2, borderRadius: 999, backgroundColor: p.status==='paid'?'#ECFDF5':'#FFFBEB' }}>
+                <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: p.status==='paid'?'#ECFDF5':'#FFFBEB' }}>
                   <Text style={{ fontSize: 10, fontWeight: '600', color: p.status==='paid'?'#047857':'#B45309' }}>{p.status}</Text>
                 </View>
               </View>

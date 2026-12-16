@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { StudioShell } from "@/components/layout/studio-shell";
 import { listProperties } from "@/lib/data";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { clearStudioSession, syncStudioSession } from "@/lib/auth-client";
 import type { Property } from "@/lib/types";
 import { PropertyContext, type Role } from "./property-context";
 
@@ -16,12 +17,38 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    supabaseBrowser.auth.getSession().then(({ data }) => {
-      if (!data.session) { router.replace("/login?next=/dashboard"); return; }
-      document.cookie = `pgpilot_session=${encodeURIComponent(data.session.access_token)}; path=/; max-age=${60 * 60 * 24 * 7}; samesite=lax`;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabaseBrowser.auth.getSession();
+      const session = data.session;
+      if (!session) { router.replace("/login?next=/dashboard"); return; }
+      const ok = await syncStudioSession(session.access_token);
+      if (!ok) {
+        await supabaseBrowser.auth.signOut();
+        await clearStudioSession();
+        router.replace("/login?next=/dashboard");
+        return;
+      }
+      if (cancelled) return;
       setReady(true);
-      listProperties().then(p => { setProperties(p); if (p[0]) setPropertyId(p[0].id); }).catch((e) => { console.error(e); setProperties([]); });
+      try {
+        const p = await listProperties();
+        if (!cancelled) { setProperties(p); if (p[0]) setPropertyId(p[0].id); }
+      } catch (e) {
+        console.error(e);
+        if (!cancelled) setProperties([]);
+      }
+    })();
+
+    const { data: sub } = supabaseBrowser.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") {
+        void clearStudioSession();
+      } else if (session?.access_token) {
+        void syncStudioSession(session.access_token);
+      }
     });
+
+    return () => { cancelled = true; sub.subscription.unsubscribe(); };
   }, [router]);
 
   useEffect(() => { const saved = localStorage.getItem("pgpilot-role") as Role | null; if (saved === "owner" || saved === "warden") setRoleState(saved); }, []);

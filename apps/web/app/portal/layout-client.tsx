@@ -23,20 +23,38 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const id = localStorage.getItem("pgpilot-tenant-id");
-    setReady(true);
-    if (!id && pathname !== "/portal/login") router.replace("/portal/login");
-    if (id && pathname === "/portal/login") router.replace("/portal");
+    let cancelled = false;
+    fetch("/api/portal/session", { cache: "no-store" })
+      .then(async (res) => {
+        const data = res.ok ? await res.json().catch(() => ({})) : {};
+        return Boolean(res.ok && data.authenticated);
+      })
+      .catch(() => false)
+      .then((authed) => {
+        if (cancelled) return;
+        if (!authed && pathname !== "/portal/login") {
+          router.replace("/portal/login");
+        } else if (authed && pathname === "/portal/login") {
+          router.replace("/portal");
+        } else {
+          setReady(true);
+        }
+      });
+    return () => { cancelled = true; };
   }, [pathname, router]);
 
-  function logout() {
-    localStorage.removeItem("pgpilot-tenant-id");
-    localStorage.removeItem("pgpilot-tenant-name");
+  async function logout() {
+    try {
+      await fetch("/api/portal/logout", { method: "POST" });
+    } catch {
+      // clear client navigation anyway; cookie expires server-side when reachable
+    }
     router.replace("/portal/login");
+    router.refresh();
   }
 
-  if (!ready) return <div className="min-h-screen bg-background" />;
-  if (pathname === "/portal/login") return <div className="min-h-screen bg-background">{children}</div>;
+  if (pathname === "/portal/login") return <div className="min-h-screen bg-slate-50 text-foreground">{children}</div>;
+  if (!ready) return <div className="min-h-screen bg-slate-50" aria-busy="true" />;
 
   return (
     <div className="min-h-screen bg-slate-50 text-foreground">

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { getTenantPortalData, createPaymentProof, upsertMealPreference, getMealPreferences } from "@/lib/data";
+import { getTenantPortalData, createPaymentProof, upsertMealPreference } from "@/lib/data";
 import type { Tenant, Property, Payment, PaymentProof, MealPreference } from "@/lib/types";
 import { inr, shortDate } from "@/lib/format";
 
@@ -19,26 +19,27 @@ export default function PortalHomePage() {
   const [saving, setSaving] = useState(false);
   const [meal, setMeal] = useState<MealPreference | null>(null);
   const [mealMsg, setMealMsg] = useState<string | null>(null);
-  const month = "2026-12-01";
-  const today = "2026-12-11"; // demo date
+  const now = new Date();
+  const istNow = new Date(now.getTime() + 330 * 60 * 1000);
+  const month = `${istNow.toISOString().slice(0, 7)}-01`;
+  const today = istNow.toISOString().slice(0, 10);
 
   async function load() {
-    const id = localStorage.getItem("pgpilot-tenant-id");
-    if (!id) return;
     setLoading(true);
     try {
-      const d = await getTenantPortalData(id);
+      const d = await getTenantPortalData();
       setTenant(d.tenant); setProperty(d.property); setRoom(d.room); setBed(d.bed); setPayments(d.payments); setProofs(d.proofs);
-      const due = d.payments.find(p=>p.month===month);
+      const due = d.payments.find((p: Payment) => p.month.slice(0, 7) === month.slice(0, 7));
       setAmount(String(due ? Math.max(Number(due.amount_due)-Number(due.amount_paid),0) : d.tenant.monthly_rent));
-      const meals = await getMealPreferences(d.tenant.property_id, today);
-      const mine = meals.find(m=>m.tenant_id===d.tenant.id) || null;
-      setMeal(mine);
+      setMeal(d.meal ?? null);
+    } catch (e: any) {
+      setMsg(e.message || "Could not load portal");
+      setTenant(null);
     } finally { setLoading(false); }
   }
   useEffect(() => { load(); }, []);
 
-  const due = payments.find(p=>p.month===month);
+  const due = payments.find(p=>p.month.slice(0, 7) === month.slice(0, 7));
   const dueAmount = Math.max(Number(due?.amount_due ?? tenant?.monthly_rent ?? 0) - Number(due?.amount_paid ?? 0), 0);
   const elec = Number(due?.electricity_amount ?? 0);
   const rent = Number(due?.amount_due ?? tenant?.monthly_rent ?? 0) - elec;
@@ -57,20 +58,23 @@ export default function PortalHomePage() {
 
   async function toggleMeal(key: 'breakfast'|'lunch'|'dinner') {
     if (!tenant || !property) return;
-    // cutoff demo: dinner after 16:00 blocked
-    const now = new Date();
-    const hour = now.getHours();
+    const hour = new Date().getHours();
     const cutoff = key === 'breakfast' ? 9 : key === 'lunch' ? 13 : 16;
-    // use demo hour based on real time; if after cutoff block
     if (hour >= cutoff) { setMealMsg(`${key.charAt(0).toUpperCase()+key.slice(1)} cutoff passed (${cutoff}:00).`); return; }
-    const next = {
-      property_id: property.id, tenant_id: tenant.id, date: today,
-      breakfast: meal?.breakfast ?? true, lunch: meal?.lunch ?? true, dinner: meal?.dinner ?? true,
-      [key]: !(meal?.[key] ?? true)
-    } as any;
-    const saved = await upsertMealPreference(next);
-    setMeal(saved);
-    setMealMsg("Meal preference updated.");
+    try {
+      const next = {
+        date: today,
+        breakfast: meal?.breakfast ?? true,
+        lunch: meal?.lunch ?? true,
+        dinner: meal?.dinner ?? true,
+        [key]: !(meal?.[key] ?? true),
+      };
+      const saved = await upsertMealPreference(next);
+      setMeal(saved);
+      setMealMsg("Meal preference updated.");
+    } catch (e: any) {
+      setMealMsg(e.message || "Could not update meal preference.");
+    }
   }
 
   if (loading) return <div className="py-10 text-sm text-muted-foreground">Loading...</div>;

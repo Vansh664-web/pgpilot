@@ -4,23 +4,26 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Sparkles, Zap } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { syncStudioSession } from "@/lib/auth-client";
+import { safeNext } from "@/lib/safe-redirect";
 
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const next = params.get("next") || "/dashboard";
+  const next = safeNext(params.get("next"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    supabaseBrowser.auth.getSession().then(({ data }) => {
-      if (data.session) {
-        document.cookie = `pgpilot_session=${encodeURIComponent(data.session.access_token)}; path=/; max-age=${60 * 60 * 24 * 7}; samesite=lax`;
-        router.replace(next);
-      }
+    let active = true;
+    supabaseBrowser.auth.getSession().then(async ({ data }) => {
+      if (!active || !data.session) return;
+      const ok = await syncStudioSession(data.session.access_token);
+      if (ok && active) router.replace(next);
     });
+    return () => { active = false; };
   }, [router, next]);
 
   async function onSubmit(e: React.FormEvent) {
@@ -28,8 +31,19 @@ function LoginForm() {
     setLoading(true); setError(null);
     const { data, error } = await supabaseBrowser.auth.signInWithPassword({ email: email.trim(), password });
     if (error) { setError(error.message); setLoading(false); return; }
-    const token = data.session?.access_token || "1";
-    document.cookie = `pgpilot_session=${encodeURIComponent(token)}; path=/; max-age=${60 * 60 * 24 * 7}; samesite=lax`;
+    const token = data.session?.access_token;
+    if (!token) {
+      setError("Could not start a session. Please try again.");
+      setLoading(false);
+      return;
+    }
+    const ok = await syncStudioSession(token);
+    if (!ok) {
+      await supabaseBrowser.auth.signOut();
+      setError("Could not verify your session. Please try again.");
+      setLoading(false);
+      return;
+    }
     router.push(next);
     router.refresh();
   }

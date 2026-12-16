@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { clearStudioSession, syncStudioSession } from "@/lib/auth-client";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -24,16 +25,23 @@ export default function RegisterPage() {
     });
     if (error) { setError(error.message); setLoading(false); return; }
 
-    // create profile row if possible
+    // create profile row if possible (RLS only allows inserting your own id)
     const user = data.user;
-    if (user) {
+    if (user && data.session) {
       await supabaseBrowser.from("profiles").upsert({
-        id: user.id, full_name: name.trim(), phone: phone.trim() || null, role: "owner"
+        id: user.id, full_name: name.trim(), phone: phone.trim() || null, email: email.trim(), role: "owner"
       }, { onConflict: "id" });
     }
 
     if (data.session?.access_token) {
-      document.cookie = `pgpilot_session=${encodeURIComponent(data.session.access_token)}; path=/; max-age=${60 * 60 * 24 * 7}; samesite=lax`;
+      const ok = await syncStudioSession(data.session.access_token);
+      if (!ok) {
+        await supabaseBrowser.auth.signOut();
+        await clearStudioSession();
+        setError("Account created, but we could not start your session. Please sign in.");
+        setLoading(false);
+        return;
+      }
       router.push("/dashboard");
       router.refresh();
       return;

@@ -16,7 +16,8 @@ const statusOrder: Task["status"][] = ["open", "in_progress", "done"];
 const statusLabel: Record<Task["status"], string> = { open: "To do", in_progress: "In progress", done: "Done", cancelled: "Cancelled" };
 
 export default function TasksPage() {
-  const { propertyId } = useProperty();
+  const { propertyId, properties } = useProperty();
+  const property = properties.find((p) => p.id === propertyId);
   const [tab, setTab] = useState<Tab>("board");
   const [tasks, setTasks] = useState<Task[]>([]);
   const [staff, setStaff] = useState<{id:string; name:string; role:string}[]>([]);
@@ -45,7 +46,7 @@ export default function TasksPage() {
   function addTask() {
     if (!form.title.trim() || !form.assignee) return;
     setMessage("Adding...");
-    createTask({ property_id: propertyId!, title: form.title.trim(), assigned_to: form.assignee, assignee: form.assignee, category: form.category, due_at: form.due, priority: form.priority, status: "open" })
+    createTask({ property_id: propertyId!, organization_id: property?.organization_id || null, title: form.title.trim(), assigned_to: form.assignee, assignee: form.assignee, category: form.category, due_at: form.due, priority: form.priority, status: "open" })
       .then(() => { setMessage("Task added to the board."); setForm({ ...form, title: "" }); load(); })
       .catch((e: any) => setMessage(e.message || "Failed to add task"));
   }

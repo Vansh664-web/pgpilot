@@ -13,7 +13,8 @@ import { useProperty } from "../property-context";
 type Filter = "all" | "inside" | "pending" | "exited";
 
 export default function VisitorsPage() {
-  const { propertyId } = useProperty();
+  const { propertyId, properties } = useProperty();
+  const property = properties.find((p) => p.id === propertyId);
   const [list, setList] = useState<Visitor[]>([]);
   const [logs, setLogs] = useState<VisitorLog[]>([]);
   const [filter, setFilter] = useState<Filter>("all");
@@ -42,8 +43,8 @@ export default function VisitorsPage() {
     if (!form.name.trim() || !propertyId) return;
     setMessage("Saving...");
     try {
-      const visitor = await createVisitor({ property_id: propertyId, name: form.name.trim(), phone: form.phone.trim() || null });
-      await createVisitorLog({ property_id: propertyId, visitor_id: visitor.id, entered_at: new Date().toISOString(), purpose: form.purpose, exited_at: null });
+      const visitor = await createVisitor({ property_id: propertyId, organization_id: property?.organization_id || null, name: form.name.trim(), phone: form.phone.trim() || null });
+      await createVisitorLog({ property_id: propertyId, organization_id: property?.organization_id || null, visitor_id: visitor.id, entered_at: new Date().toISOString(), purpose: form.purpose, exited_at: null });
       setForm({ name: "", phone: "", tenant: "", room: "", purpose: "Family visit" });
       setMessage(`Entry request logged for ${visitor.name}.`);
       await load();
@@ -55,7 +56,7 @@ export default function VisitorsPage() {
   async function approve(visitorId: string) {
     try {
       const now = new Date().toISOString();
-      await createVisitorLog({ property_id: propertyId!, visitor_id: visitorId, entered_at: now, purpose: "Approved entry", exited_at: null });
+      await createVisitorLog({ property_id: propertyId!, organization_id: property?.organization_id || null, visitor_id: visitorId, entered_at: now, purpose: "Approved entry", exited_at: null });
       setMessage("Visitor approved and marked inside the property.");
       await load();
     } catch (e: any) { setMessage(e.message || "Failed to approve"); }

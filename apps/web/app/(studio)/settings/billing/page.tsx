@@ -7,8 +7,6 @@ import { supabase } from "@/lib/supabase/client";
 type Plan = { id: string; name: string; price_inr: number; bed_limit: number | null; property_limit: number | null; features: string[] };
 type Sub = { id: string; plan_id: string; status: string; trial_ends_at: string | null; current_period_end: string | null; owner_key: string };
 
-const OWNER_KEY = "demo-owner"; // replace with real auth user id in production
-
 export default function BillingPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [sub, setSub] = useState<Sub | null>(null);
@@ -16,9 +14,12 @@ export default function BillingPage() {
   const [msg, setMsg] = useState<string | null>(null);
 
   async function load() {
+    const { data: { user } } = await supabase.auth.getUser();
     const [p, s] = await Promise.all([
       supabase.from("plans").select("*").order("price_inr"),
-      supabase.from("subscriptions").select("*").eq("owner_key", OWNER_KEY).maybeSingle(),
+      user
+        ? supabase.from("subscriptions").select("*").or(`owner_key.eq.${user.id},owner_profile_id.eq.${user.id}`).maybeSingle()
+        : Promise.resolve({ data: null }),
     ]);
     setPlans(((p.data as any[]) || []).map((x) => ({ ...x, features: Array.isArray(x.features) ? x.features : [] })));
     setSub((s.data as any) || null);
@@ -30,18 +31,16 @@ export default function BillingPage() {
     try {
       const plan = plans.find(p => p.id === planId);
       if (!plan) return;
-      if (plan.price_inr === 0) {
-        await supabase.from("subscriptions").upsert({ owner_key: OWNER_KEY, plan_id: "starter", status: "active" }, { onConflict: "owner_key" });
-        setMsg("Starter plan activated.");
-        await load();
-        return;
-      }
-      // Razorpay checkout: server creates order/subscription; here we use a simple checkout handoff.
-      const res = await fetch("/api/billing/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId, ownerKey: OWNER_KEY }) });
-      const data = await res.json();
+      const res = await fetch("/api/billing/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId }),
+      });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Checkout failed");
       if (data.url) { window.location.href = data.url; return; }
-      setMsg(data.message || "Checkout created. Complete payment in Razorpay.");
+      setMsg(data.message || "Plan updated.");
+      await load();
     } catch (e: any) { setMsg(e.message); }
     finally { setLoading(false); }
   }

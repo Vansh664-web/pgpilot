@@ -16,8 +16,8 @@ export default function PortalLoginPage() {
     try {
       const acc = await tenantLogin(phone.trim(), pin.trim());
       if (!acc) { setErr("No tenant account found for this phone and PIN."); return; }
-      localStorage.setItem("pgpilot-tenant-id", acc.tenant_id);
       router.replace("/portal");
+      router.refresh();
     } catch (e: any) { setErr(e.message || "Login failed"); }
     finally { setLoading(false); }
   }
@@ -44,11 +44,11 @@ export default function PortalLoginPage() {
           <form onSubmit={submit} className="space-y-4">
             <label className="block">
               <div className="text-sm font-medium mb-1.5">Phone number</div>
-              <input value={phone} onChange={e=>setPhone(e.target.value)} className="h-11 w-full rounded-xl border border-border px-3 text-sm outline-none focus:ring-2 focus:ring-ring" placeholder="+91 98765 43210" />
+              <input value={phone} onChange={e=>setPhone(e.target.value)} className="h-11 w-full rounded-xl border border-border px-3 text-sm outline-none focus:ring-2 focus:ring-ring" placeholder="+91 98765 43210" autoComplete="tel" />
             </label>
             <label className="block">
               <div className="text-sm font-medium mb-1.5">PIN</div>
-              <input value={pin} onChange={e=>setPin(e.target.value)} type="password" className="h-11 w-full rounded-xl border border-border px-3 text-sm outline-none focus:ring-2 focus:ring-ring" placeholder="4-digit PIN" />
+              <input value={pin} onChange={e=>setPin(e.target.value)} type="password" className="h-11 w-full rounded-xl border border-border px-3 text-sm outline-none focus:ring-2 focus:ring-ring" placeholder="4-digit PIN" autoComplete="current-password" />
             </label>
             {err && <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{err}</div>}
             <button disabled={loading} className="h-11 w-full rounded-xl bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">{loading ? "Signing in..." : "Sign in"}</button>

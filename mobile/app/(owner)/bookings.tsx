@@ -94,7 +94,7 @@ export default function BookingsScreen() {
         </View>
 
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          {['requests','visits'].map(t => (
+          {(['requests','visits'] as const).map(t => (
             <Pressable key={t} onPress={() => setTab(t)} style={{ flex: 1, paddingVertical: 10, borderRadius: 10, backgroundColor: tab===t ? '#4F6EF7' : 'white', borderWidth: 1, borderColor: tab===t ? '#4F6EF7' : '#E5E7EB', alignItems: 'center' }}>
               <Text style={{ color: tab===t ? 'white' : '#374151', fontSize: 13, fontWeight: '500' }}>{t==='requests'?'Booking requests':'Visit scheduling'}</Text>
             </Pressable>

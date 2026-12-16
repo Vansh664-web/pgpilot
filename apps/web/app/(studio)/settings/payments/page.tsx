@@ -12,8 +12,12 @@ export default function PaymentSettingsPage() {
   async function save() {
     setSaving(true); setMsg(null);
     try {
-      const res = await fetch("/api/payments/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ownerKey: "demo-owner", razorpayKeyId: keyId, razorpayKeySecret: secret, razorpayWebhookSecret: webhookSecret }) });
-      const data = await res.json();
+      const res = await fetch("/api/payments/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ razorpayKeyId: keyId, razorpayKeySecret: secret, razorpayWebhookSecret: webhookSecret }),
+      });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Failed");
       setMsg("Razorpay keys saved securely on server. Tenants can now receive Pay Rent Online links.");
       setSecret(""); setWebhookSecret("");

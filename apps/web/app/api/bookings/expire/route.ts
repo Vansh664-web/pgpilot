@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
 import { engineDb } from "@/lib/bookings/server";
+import { requireCronSecret } from "@/lib/server/studio-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Cron: release expired holds and cancel the matching requests. */
 export async function GET(req: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = requireCronSecret(req);
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const db = engineDb();
   if (!db) return NextResponse.json({ error: "ENGINE_NOT_CONFIGURED" }, { status: 503 });

@@ -225,12 +225,36 @@ await check("service role key is absent from build output", async () => {
 });
 
 await check("session cookie flags", async () => {
-  const r = await req("/login");
-  const cookie = r.headers.get("set-cookie");
-  if (!cookie) {
-    advise("session cookie is set client-side", "login sets pgpilot_session via document.cookie: no HttpOnly/Secure");
+  const roots = ["apps/web/app", "apps/web/lib", "apps/web/components", "apps/web/.next/static", "apps/web/.next/server"];
+  const hits = [];
+  const walk = (dir) => {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(ts|tsx|js|mjs|html)$/.test(entry.name)) {
+        try { if (fs.readFileSync(full, "utf8").includes("document.cookie")) hits.push(full); } catch {}
+      }
+    }
+  };
+  roots.forEach(walk);
+  if (hits.length) throw new Error(`document.cookie found in: ${hits.slice(0, 3).join(", ")}`);
+  record("session cookie flags", true, "no client-side document.cookie; session set by /api/auth/session HttpOnly cookie");
+});
+
+await check("payment/portal auth endpoints reject anonymous", async () => {
+  const endpoints = [
+    ["/api/billing/checkout", "POST", { planId: "starter" }],
+    ["/api/payments/settings", "POST", { razorpayKeyId: "rzp_test_123" }],
+    ["/api/payments/create-link", "POST", { tenantId: "00000000-0000-0000-0000-000000000000", propertyId: "00000000-0000-0000-0000-000000000000", month: "2026-12-01", amount: 1 }],
+    ["/api/payments/reconcile", "GET", null],
+    ["/api/portal/data", "GET", null],
+  ];
+  for (const [path, method, body] of endpoints) {
+    const r = await req(path, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+    if (![401, 403].includes(r.status)) throw new Error(`${method} ${path} returned ${r.status}`);
   }
-  record("session cookie flags", true, "checked /login response");
+  record("payment/portal auth endpoints reject anonymous", true, "billing/settings/create-link/reconcile/portal-data require auth");
 });
 
 // ---------------------------------------------------------------- summary

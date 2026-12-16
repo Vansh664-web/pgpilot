@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { getTenantPortalData, createComplaint } from "@/lib/data";
+import { getTenantPortalData, submitPortalComplaint } from "@/lib/data";
 import type { Tenant, Ticket } from "@/lib/types";
 import { shortDate } from "@/lib/format";
 
@@ -13,22 +13,21 @@ export default function PortalComplaintsPage() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
-  async function load() { const id = localStorage.getItem("pgpilot-tenant-id"); if (!id) return; const d = await getTenantPortalData(id); setTenant(d.tenant); setTickets(d.tickets); }
+  async function load() { try { const d = await getTenantPortalData(); setTenant(d.tenant); setTickets(d.tickets); } catch (e: any) { setMsg(e.message || "Could not load complaints"); } }
   useEffect(() => { load(); }, []);
 
   async function submit() {
     if (!tenant || !title.trim()) return;
     setSaving(true); setMsg(null);
     try {
-      await createComplaint({
-        property_id: tenant.property_id, tenant_id: tenant.id, bed_id: tenant.bed_id,
-        title: title.trim(), category, status: "open", priority: "medium",
-        notes: photo ? `Photo attached (portal)` : null,
-      } as any);
-      // store photo as note/url is minimal; for demo we save as a separate proof not needed
+      await submitPortalComplaint({
+        title: title.trim(), category,
+        notes: photo ? "Photo attached (portal)" : null,
+      });
       setTitle(""); setPhoto(null); setMsg("Complaint submitted.");
       await load();
-    } finally { setSaving(false); }
+    } catch (e: any) { setMsg(e.message || "Could not submit complaint"); }
+    finally { setSaving(false); }
   }
 
   return (

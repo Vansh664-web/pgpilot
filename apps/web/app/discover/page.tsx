@@ -79,7 +79,11 @@ export default function DiscoverPage() {
   useEffect(() => {
     (async () => {
       try {
-        const { data, error } = await supabase.from("properties").select("*").limit(50);
+        const { data, error } = await supabase
+          .from("properties")
+          .select("id, name, city, address, slug, amenities, is_verified, cover_image_url, published")
+          .eq("published", true)
+          .limit(50);
         if (!error && data && data.length) {
           const real = data.map(mapPropertyToListing);
           // show real first, then demo as fallback examples
@@ -154,27 +158,25 @@ export default function DiscoverPage() {
     try {
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(visitFor.id);
       if (isUuid) {
-        await supabase.from("property_visits").insert({
-          property_id: visitFor.id,
-          name: visitName.trim(),
-          phone: visitPhone.trim(),
-          visit_at: new Date(Date.now() + 86400000).toISOString(),
-          status: "requested",
+        const res = await fetch("/api/public/visit", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            property_id: visitFor.id,
+            name: visitName.trim(),
+            phone: visitPhone.trim(),
+            visit_at: new Date(Date.now() + 86400000).toISOString(),
+          }),
         });
-        await supabase.from("enquiries").insert({
-          property_id: visitFor.id,
-          name: visitName.trim(),
-          phone: visitPhone.trim(),
-          message: `Visit request for ${visitFor.name}`,
-          source: "discover",
-          status: "new",
-        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || "Could not send visit request");
+        }
       }
       setToast(`Visit request sent for ${visitFor.name}. The owner will contact you.`);
       setVisitFor(null); setVisitName(""); setVisitPhone("");
-    } catch {
-      setToast(`Visit request saved for ${visitFor.name}. The owner will contact you.`);
-      setVisitFor(null);
+    } catch (e: any) {
+      setToast(e?.message || "Could not send visit request. Please try again.");
     } finally {
       setVisitSaving(false);
     }
@@ -183,17 +185,27 @@ export default function DiscoverPage() {
   async function submitReport() {
     if (!reportFor) return;
     try {
-      await supabase.from("reports").insert({
-        property_id: reportFor.id,
-        reason: reportReason,
-        status: "open",
-        details: `Reported from discover: ${reportFor.name}`,
-      });
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reportFor.id);
+      if (isUuid) {
+        const res = await fetch("/api/public/report", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            property_id: reportFor.id,
+            reason: reportReason,
+            details: `Reported from discover: ${reportFor.name}`,
+          }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || "Could not submit report");
+        }
+      }
       setToast(`Report submitted for ${reportFor.name}. Our trust team reviews it within 24 hours.`);
-    } catch {
-      setToast(`Report submitted for ${reportFor.name}. Our trust team reviews it within 24 hours.`);
+      setReportFor(null);
+    } catch (e: any) {
+      setToast(e?.message || "Could not submit report. Please try again.");
     }
-    setReportFor(null);
   }
 
   return (

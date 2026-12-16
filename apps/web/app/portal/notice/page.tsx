@@ -7,23 +7,24 @@ import { shortDate } from "@/lib/format";
 export default function PortalNoticePage() {
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [notices, setNotices] = useState<TenantNotice[]>([]);
-  const [date, setDate] = useState("2026-12-31");
+  const [date, setDate] = useState(() => new Date(Date.now() + 330 * 60 * 1000 + 30 * 86400000).toISOString().slice(0, 10));
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  async function load() { const id = localStorage.getItem("pgpilot-tenant-id"); if (!id) return; const d = await getTenantPortalData(id); setTenant(d.tenant); setNotices(d.notices); }
+  async function load() { try { const d = await getTenantPortalData(); setTenant(d.tenant); setNotices(d.notices); } catch (e: any) { setMsg(e.message || "Could not load notices"); } }
   useEffect(() => { load(); }, []);
 
   async function submit() {
     if (!tenant) return;
     setSaving(true); setMsg(null);
     try {
-      await createTenantNotice({ property_id: tenant.property_id, tenant_id: tenant.id, preferred_move_out_date: date, message: message || null });
+      await createTenantNotice({ preferred_move_out_date: date, message: message || null });
       setMsg("Move-out notice submitted. Owner has been notified.");
       setMessage("");
       await load();
-    } finally { setSaving(false); }
+    } catch (e: any) { setMsg(e.message || "Could not submit notice"); }
+    finally { setSaving(false); }
   }
 
   return (

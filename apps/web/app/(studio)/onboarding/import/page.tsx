@@ -67,8 +67,11 @@ export default function ImportPage() {
     setImporting(true); setMsg(null);
     try {
       // Plan guard (starter): 1 property, 15 beds
-      const { data: sub } = await supabase.from("subscriptions").select("plan_id").eq("owner_key", "demo-owner").maybeSingle();
-      const planId = (sub as any)?.plan_id || "starter";
+      const { data: { user } } = await supabase.auth.getUser();
+      const subQ = user
+        ? await supabase.from("subscriptions").select("plan_id").or(`owner_key.eq.${user.id},owner_profile_id.eq.${user.id}`).maybeSingle()
+        : { data: null as any };
+      const planId = (subQ.data as any)?.plan_id || "starter";
       const { count: existingBeds } = await supabase.from("beds").select("id", { count: "exact", head: true }).eq("property_id", propertyId);
       if (planId === "starter" && (existingBeds || 0) + rows.length > 15) {
         setMsg("Starter plan allows up to 15 beds. Upgrade to Pro to import more beds.");
