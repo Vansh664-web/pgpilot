@@ -96,7 +96,7 @@ export default function RegisterPage() {
           <div className="mt-6 rounded-2xl border border-dashed border-indigo-200 bg-indigo-50/50 p-4">
             <p className="text-sm font-semibold text-slate-900">Just want to look around?</p>
             <p className="mt-0.5 text-xs text-slate-600">Demo workspace sample data ke saath kholo.</p>
-            <Link href="/demo" className="mt-3 h-10 w-full rounded-xl border border-indigo-200 bg-white text-[#4F46E5] text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-indigo-50">Open demo</Link>
+
           </div>
           <p className="mt-4 text-sm text-slate-600">Already have an account? <Link href="/login" className="text-[#4F46E5] font-medium hover:underline">Sign in</Link></p>
         </div>

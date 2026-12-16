@@ -2,7 +2,6 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Sparkles, Zap } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { syncStudioSession } from "@/lib/auth-client";
 import { safeNext } from "@/lib/safe-redirect";
@@ -87,29 +86,6 @@ function LoginForm() {
               {loading ? "Signing in..." : "Sign in"}
             </button>
           </form>
-
-          <div className="flex items-center gap-3 my-6">
-            <div className="h-px flex-1 bg-slate-200" />
-            <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400">or</span>
-            <div className="h-px flex-1 bg-slate-200" />
-          </div>
-
-          <div className="rounded-2xl border border-dashed border-indigo-200 bg-indigo-50/50 p-4">
-            <div className="flex items-start gap-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-100 text-[#4F46E5]">
-                <Sparkles className="h-4 w-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-slate-900">Explore the demo workspace</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                  Sample PG data ke saath dekho — bina signup ke.
-                </p>
-              </div>
-            </div>
-            <Link href="/demo" className="mt-3 h-10 w-full rounded-xl border border-indigo-200 bg-white text-[#4F46E5] text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-indigo-50 transition-colors">
-              <Zap className="h-4 w-4" /> Open demo
-            </Link>
-          </div>
 
           <p className="mt-6 text-sm text-slate-600">New to PGPilot? <Link href="/register" className="text-[#4F46E5] font-medium hover:underline">Create an account</Link></p>
         </div>

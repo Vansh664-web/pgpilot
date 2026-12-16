@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowRight, Building2, Users, IndianRupee, Wrench, ShieldAlert, Sparkles, MessageCircle } from "lucide-react";
 
 const beds = [
@@ -22,6 +23,7 @@ function toneClass(tone: string) {
 }
 
 export default function DemoPage() {
+  if (process.env.NEXT_PUBLIC_SITE_MODE !== "demo") redirect("/");
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">

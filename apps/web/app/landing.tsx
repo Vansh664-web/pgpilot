@@ -60,8 +60,8 @@ export function Landing() {
                 <Link href="/register" className="h-12 px-6 rounded-xl bg-[#4F46E5] text-white font-medium hover:bg-[#4338CA] inline-flex items-center gap-2 shadow-lg shadow-indigo-500/25 transition-transform active:scale-[0.97]">
                   Start free trial <ArrowRight className="h-4 w-4" />
                 </Link>
-                <Link href="/demo" className="h-12 px-6 rounded-xl border border-slate-200 bg-white text-slate-700 font-medium hover:bg-slate-50 inline-flex items-center gap-2">
-                  See live demo <ChevronRight className="h-4 w-4" />
+                <Link href="/login" className="h-12 px-6 rounded-xl border border-slate-200 bg-white text-slate-700 font-medium hover:bg-slate-50 inline-flex items-center gap-2">
+                  Owner login <ChevronRight className="h-4 w-4" />
                 </Link>
               </motion.div>
               <motion.p variants={fadeUp} className="mt-5 text-sm text-slate-500">Free up to 15 beds · No credit card · Setup in 5 minutes · Works on desktop & mobile</motion.p>
